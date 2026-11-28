@@ -14,9 +14,11 @@ import { App } from "@shared/data/App";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "@components/common/ExternalLink";
+import { useGoatCounterEvents } from "@hooks/useGoatCounterEvents";
 
 export function SupportOpenStreetMap({ app }: { app: App }) {
   const { t } = useTranslation();
+  useGoatCounterEvents();
   const { hideSupportPanel } = useDownloadTracking();
 
   return (
@@ -31,6 +33,10 @@ export function SupportOpenStreetMap({ app }: { app: App }) {
             size="icon-sm"
             onClick={hideSupportPanel}
             aria-label={t("close")}
+
+            data-goatcounter-click="/app?hideSupportPanel=1"
+            data-goatcounter-title='Click on "Hide support panel"'
+            data-goatcounter-referrer="https://osm-apps.org/"
           >
             <HugeiconsIcon strokeWidth={2} icon={Cancel01Icon} />
           </Button>

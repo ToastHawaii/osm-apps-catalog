@@ -13,9 +13,11 @@ import { App } from "@shared/data/App";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useDownloadTracking } from "@hooks/useDownloadTracking";
+import { useGoatCounterEvents } from "@hooks/useGoatCounterEvents";
 
 export function SupportLibreSoftware({ app }: { app: App }) {
   const { t } = useTranslation();
+  useGoatCounterEvents();
   const { hideSupportPanel } = useDownloadTracking();
 
   return (
@@ -30,6 +32,10 @@ export function SupportLibreSoftware({ app }: { app: App }) {
             size="icon-sm"
             onClick={hideSupportPanel}
             aria-label={t("close")}
+
+            data-goatcounter-click="/app?hideSupportPanel=1"
+            data-goatcounter-title='Click on "Hide support panel"'
+            data-goatcounter-referrer="https://osm-apps.org/"
           >
             <HugeiconsIcon strokeWidth={2} icon={Cancel01Icon} />
           </Button>
