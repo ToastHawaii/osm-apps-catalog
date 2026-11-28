@@ -131,7 +131,7 @@ export function Home({ apps }: { apps: App[] }) {
               />
             ))}
           {apps.length > 0 && (
-            <div className="my-10 w-full px-6 md:px-16">
+            <div className="my-10 w-full px-3 md:px-16">
               <div role="list" className="">
                 <div className="p-2">
                   <Item

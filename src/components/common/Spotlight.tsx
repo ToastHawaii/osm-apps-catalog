@@ -54,7 +54,7 @@ export function Spotlight({
 
   return (
     <Carousel
-      className="w-full px-6 md:px-16"
+      className="w-full px-3 md:px-16"
       opts={{ loop: true, duration: 35 }}
       plugins={[plugin.current]}
       onMouseLeave={() => plugin.current.play()}
@@ -139,8 +139,8 @@ export function Spotlight({
           );
         })}
       </CarouselContent>
-      <CarouselPrevious className="left-4 md:left-8" />
-      <CarouselNext className="right-4 md:right-8" />
+      <CarouselPrevious className="left-1 md:left-8" />
+      <CarouselNext className="right-1 md:right-8" />
     </Carousel>
   );
 }

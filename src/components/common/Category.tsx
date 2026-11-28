@@ -31,7 +31,7 @@ export function Category({
 
   return (
     <>
-      <div className="grid content-end px-8 pt-4 md:px-18">
+      <div className="grid content-end px-5 pt-4 md:px-18">
         <h2 className="text-left text-lg font-semibold sm:text-2xl">
           <Link
             className="underline-offset-4 hover:underline"
@@ -70,7 +70,7 @@ export function Category({
           align: "start",
           slidesToScroll: "auto",
         }}
-        className="w-full px-8 md:px-18"
+        className="w-full px-5 md:px-18"
       >
         <CarouselContent role="list" className="-ml-1">
           {apps.map((app) => (
@@ -82,8 +82,8 @@ export function Category({
             </CarouselItem>
           ))}
         </CarouselContent>
-        <CarouselPrevious className="left-4 md:left-8" />
-        <CarouselNext className="right-4 md:right-8" />
+        <CarouselPrevious className="left-1 md:left-8" />
+        <CarouselNext className="right-1 md:right-8" />
       </Carousel>
     </>
   );

@@ -167,7 +167,7 @@ export function Details({ app }: { app: App }) {
       )}
       <div className="relative mx-auto max-w-3xl py-2 text-left">
         <Card className="rounded-none shadow-md md:rounded-2xl">
-          <CardHeader className="flex flex-wrap items-center gap-6">
+          <CardHeader className="flex flex-wrap items-center gap-6 px-5 md:px-6">
             <div className="size-25 place-items-center content-center">
               <AppLogo app={app} />
             </div>
@@ -175,7 +175,7 @@ export function Details({ app }: { app: App }) {
 
             <Download app={app} />
           </CardHeader>
-          <CardContent className="grid gap-4">
+          <CardContent className="grid gap-4 px-5 md:px-6">
             <div className="flex flex-wrap gap-2">
               {tagItems.map((tag) => (
                 <Badge key={tag} variant="outline" asChild>
