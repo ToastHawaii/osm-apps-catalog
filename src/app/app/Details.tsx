@@ -185,7 +185,9 @@ export function Details({ app }: { app: App }) {
                 </Badge>
               ))}
             </div>
-            {images.length > 0 && <Gallery images={images} />}
+            {images.length > 0 && (
+              <Gallery images={images} appName={app.name} />
+            )}
 
             <div className="text-base">
               <Formatted htmlText={app.description || app.subtitle || ""} />

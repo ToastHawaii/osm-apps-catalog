@@ -12,8 +12,17 @@ import {
   SheetTitle,
 } from "@components/ui/sheet";
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { AppGalleryImage } from "@app/app/useAppImages";
 
-export function Gallery({ images }: { images: string[] }) {
+export function Gallery({
+  images,
+  appName,
+}: {
+  images: AppGalleryImage[];
+  appName: string;
+}) {
+  const { t } = useTranslation();
   const [current, setCurrent] = useState(0);
 
   return (
@@ -25,12 +34,15 @@ export function Gallery({ images }: { images: string[] }) {
         }}
       >
         <CarouselContent role="list">
-          {images.map((i, index) => (
-            <CarouselItem key={i} className="basis-auto">
+          {images.map((image, index) => (
+            <CarouselItem key={image.url} className="basis-auto">
               <SheetTrigger asChild>
                 <img
-                  key={i}
-                  src={i}
+                  src={image.url}
+                  alt={
+                    image.description ||
+                    t("app.screenshotAlt", { name: appName })
+                  }
                   className="max-h-100 cursor-pointer rounded-md"
                   onClick={() => {
                     setCurrent(index);
@@ -53,13 +65,26 @@ export function Gallery({ images }: { images: string[] }) {
           }}
         >
           <CarouselContent role="list" className="px-4 md:px-10">
-            {images.map((i) => (
-              <CarouselItem key={i} className="basis-auto content-center">
-                <img
-                  key={i}
-                  src={i}
-                  className="mx-3 max-h-[calc(100vh-135px)] rounded-md md:mx-5 md:max-h-[calc(100vh-160px)] md:max-w-[calc(100vw-20px)] md:max-w-[calc(100vw-160px)]"
-                />
+            {images.map((image) => (
+              <CarouselItem
+                key={image.url}
+                className="basis-auto content-center"
+              >
+                <figure className="mx-3 flex flex-col items-center gap-2 md:mx-5">
+                  <img
+                    src={image.url}
+                    alt={
+                      image.description ||
+                      t("app.screenshotAlt", { name: appName })
+                    }
+                    className="max-h-[calc(100vh-210px)] max-w-[calc(100vw-40px)] rounded-md object-contain md:max-w-[calc(100vw-160px)]"
+                  />
+                  {image.description && (
+                    <figcaption className="max-w-xl text-center text-sm text-foreground">
+                      {image.description}
+                    </figcaption>
+                  )}
+                </figure>
               </CarouselItem>
             ))}
           </CarouselContent>
