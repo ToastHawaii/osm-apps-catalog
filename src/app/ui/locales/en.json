@@ -283,6 +283,8 @@
   "nav.leaveTech": "Leave tech view",
   "nav.search": "Search",
   "nav.tech": "For OSM enthusiasts",
+  "newToOsm.description": "Start here to learn what OpenStreetMap is, how to use it, and how to contribute.",
+  "newToOsm.title": "New to OSM?",
   "noResults": "No results",
   "notFound": "Not found what you're looking for?",
   "notFound.desc": "With the following services you can create your own theme maps without any programming knowledge. Perhaps someone has already created the map you are looking for, or you can create your own theme map.",

@@ -31,6 +31,10 @@ OpenStreetMap and OSM is a trademark of the OpenStreetMap Foundation, and is use
 
 ---
 
-- Become part of the [OSM community](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Learn your etiquette](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Join a local group](https://usergroups.openstreetmap.de/), [meet at an event](https://osmcal.org/) & [chat](https://community.osm.be/)
-- [Contribute to OpenStreetMap](https://wiki.openstreetmap.org/wiki/How_to_contribute)
+## New to OSM?
+
+- [LearnOSM.org](https://learnosm.org/)
+- [Switch2OSM.org](https://switch2osm.org/)
+- [UseOSM.org](https://useosm.org/)
+- [welcome.openstreetmap.org](https://welcome.openstreetmap.org/)
 - [About me](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)

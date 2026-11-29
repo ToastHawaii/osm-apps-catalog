@@ -15,6 +15,7 @@ import { Link } from "react-router";
 import { useRoute } from "@hooks/useRoute";
 import { Button } from "@components/ui/button";
 import { upperCase } from "@shared/utils/string";
+import { NewToOsm } from "@app/home/NewToOsm";
 
 const MaxNumberOfAppsPerCategory = 6;
 
@@ -119,6 +120,7 @@ export function Home({ apps }: { apps: App[] }) {
             }}
             apps={spotlight}
           />
+          <NewToOsm />
           {categories
             .filter((category) => category.apps.length > 0)
             .map((category) => (
