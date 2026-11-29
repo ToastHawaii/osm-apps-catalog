@@ -9,6 +9,7 @@ import { useCurrentRoute } from "@hooks/useCurrentRoute";
 import { usePlatformUrlParam } from "@hooks/usePlatformUrlParam";
 import { upperCase } from "@shared/utils/string";
 import { useGoatCounterEvents } from "@hooks/useGoatCounterEvents";
+import { getUserOS } from "@lib/utils/getUserOS";
 
 export function Filters() {
   const { t } = useTranslation();
@@ -23,6 +24,19 @@ export function Filters() {
 
   const platforms = usePlatformUrlParam();
   const platformsUp = upperCase(platforms);
+  const showMobileHint =
+    ["WINDOWS", "MACOS", "LINUX"].includes(getUserOS()?.toUpperCase() ?? "") &&
+    !platformsUp.includes("ANDROID") &&
+    !platformsUp.includes("IOS");
+
+  const includeMobilePlatform = (platform: "Android" | "iOS") => {
+    navigate(
+      currentRoute({
+        category: searchParams.get("category") || undefined,
+        platforms: [...platforms, platform],
+      }),
+    );
+  };
 
   const mainPlatforms: [Uppercase<string>, () => string][] = [
     ["WEB", () => "Web"],
@@ -67,52 +81,72 @@ export function Filters() {
     : [...mainPlatforms, ...secondPlatforms];
 
   return (
-    <div className="mx-5 flex scroll-fade-x items-center gap-2 overflow-y-auto py-3 md:mx-18">
-      {shownPlatforms.map((platform) => (
-        <Toggle
-          className="flex-none"
-          key={platform[0]}
-          size="sm"
-          variant="primary"
-          pressed={platformsUp.includes(platform[0])}
-          onPressedChange={(pressed) => {
-            if (!pressed) {
-              navigate(
-                currentRoute({
-                  category: searchParams.get("category") || undefined,
-                  platforms: platforms.filter(
-                    (p) => p.toUpperCase() !== platform[0],
-                  ),
-                }),
-              );
-            } else {
-              navigate(
-                currentRoute({
-                  category: searchParams.get("category") || undefined,
-                  platforms: [...platforms, platform[1]()],
-                }),
-              );
-            }
-          }}
-        >
-          {platform[1]()}
-        </Toggle>
-      ))}
+    <>
+      <div className="mx-5 flex scroll-fade-x items-center gap-2 overflow-y-auto py-3 md:mx-18">
+        {shownPlatforms.map((platform) => (
+          <Toggle
+            className="flex-none"
+            key={platform[0]}
+            size="sm"
+            variant="primary"
+            pressed={platformsUp.includes(platform[0])}
+            onPressedChange={(pressed) => {
+              if (!pressed) {
+                navigate(
+                  currentRoute({
+                    category: searchParams.get("category") || undefined,
+                    platforms: platforms.filter(
+                      (p) => p.toUpperCase() !== platform[0],
+                    ),
+                  }),
+                );
+              } else {
+                navigate(
+                  currentRoute({
+                    category: searchParams.get("category") || undefined,
+                    platforms: [...platforms, platform[1]()],
+                  }),
+                );
+              }
+            }}
+          >
+            {platform[1]()}
+          </Toggle>
+        ))}
 
-      {!showMorePlatforms && (
-        <Toggle
-          className="flex-none"
-          size="sm"
-          variant="primary"
-          onPressedChange={() => setShowMorePlatforms(true)}
+        {!showMorePlatforms && (
+          <Toggle
+            className="flex-none"
+            size="sm"
+            variant="primary"
+            onPressedChange={() => setShowMorePlatforms(true)}
 
-          data-goatcounter-click="/?showMorePlatforms=1"
-          data-goatcounter-title='Click on "show more platforms"'
-          data-goatcounter-referrer="https://osm-apps.org/"
+            data-goatcounter-click="/?showMorePlatforms=1"
+            data-goatcounter-title='Click on "show more platforms"'
+            data-goatcounter-referrer="https://osm-apps.org/"
+          >
+            {t("filters.morePlatforms")}
+          </Toggle>
+        )}
+      </div>
+      {showMobileHint && (
+        <aside
+          aria-label={t("filters.mobileHint.title")}
+          className="mx-5 mb-3 hidden items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 md:mx-18 md:flex"
         >
-          {t("filters.morePlatforms")}
-        </Toggle>
+          <p className="grow">{t("filters.mobileHint.title")}</p>
+          {(["Android", "iOS"] as const).map((platform) => (
+            <button
+              key={platform}
+              type="button"
+              className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 font-medium hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+              onClick={() => includeMobilePlatform(platform)}
+            >
+              {platform}
+            </button>
+          ))}
+        </aside>
       )}
-    </div>
+    </>
   );
 }
