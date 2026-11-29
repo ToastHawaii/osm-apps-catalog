@@ -7,6 +7,14 @@ import { categories as categoryList } from "./categories";
 import { Category } from "@components/common/Category";
 import { Spotlight } from "@components/common/Spotlight";
 
+const osmResources = [
+  { name: "LearnOSM", url: "https://learnosm.org/" },
+  { name: "Switch2OSM", url: "https://switch2osm.org/" },
+  { name: "Use OSM", url: "https://useosm.org/" },
+  { name: "Welcome to OpenStreetMap", url: "https://welcome.openstreetmap.org/" },
+  { name: "WeeklyOSM", url: "https://weeklyosm.eu/" },
+];
+
 export function Tech({ apps }: { apps: App[] }) {
   const { t } = useTranslation();
 
@@ -90,6 +98,38 @@ export function Tech({ apps }: { apps: App[] }) {
               />
             ))}
         </div>
+        <section
+          aria-labelledby="osm-data-resources-title"
+          className="mx-3 my-10 rounded-2xl border border-border bg-card p-6 md:mx-16 md:p-8"
+        >
+          <h2
+            id="osm-data-resources-title"
+            className="text-2xl font-semibold text-foreground"
+          >
+            {t("techView.dataResources.title")}
+          </h2>
+          <p className="mt-2 text-muted-foreground">
+            {t("techView.dataResources.description")}
+          </p>
+          <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {osmResources.map(({ name, url }) => (
+              <li key={url}>
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border border-border bg-background px-4 py-3 font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {name}
+                  <span className="sr-only">
+                    {" "}
+                    {t("techView.dataResources.opensNewTab")}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
       </main>
     </>
   );
