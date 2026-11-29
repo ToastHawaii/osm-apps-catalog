@@ -234,6 +234,7 @@
   "category.winterSport.description": "{{numberOfApps}} apps for skiing and other winter sports.",
   "close": "Close",
   "compare": "Compare",
+  "compare.exportLanguage": "Wiki export language",
   "compare.group.header.accessibility": "Accessibility",
   "compare.group.header.editing": "Editing",
   "compare.group.header.general": "General",

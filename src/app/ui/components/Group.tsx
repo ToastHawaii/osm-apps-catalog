@@ -118,9 +118,13 @@ export function Group({
                   extendedParams.filter((p) => !!p.renderToWiki) as any,
                   lang,
                 );
+                const exportTitle = t("compare.group.header." + id, {
+                  lng: lang,
+                });
 
-                navigator.clipboard.writeText(`== ${display} == <!-- ${t(
+                navigator.clipboard.writeText(`== ${exportTitle} == <!-- ${t(
                   "wiki.generatedBy",
+                  { lng: lang },
                 )} -->
 ${wikiTable}`);
                 alert(t("share.wiki", { group: display }));

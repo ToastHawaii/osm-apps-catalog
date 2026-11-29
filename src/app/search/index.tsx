@@ -26,6 +26,7 @@ import { NotFoundApps } from "../ui/components/NotFoundApps";
 import { ViewSelect } from "../ui/components/ViewSelect";
 import { PagedList } from "../ui/PagedList";
 import { Compare } from "./components/Compare";
+import { languageCodeToDisplay } from "@app/ui/lib/language";
 import { ContributeSelect, mapping } from "./components/ContributeSelect";
 import { CoverageSelect } from "./components/CoverageSelect";
 import { LanguageSelect } from "./components/LanguageSelect";
@@ -91,6 +92,14 @@ export function Search({ apps }: { apps: App[] }) {
   const navigate = useNavigate();
   const [state, setState, , isInitState] = useSearchState();
   const [moreFilters, setMoreFilters] = useState(isTechView);
+  const [wikiExportLanguage, setWikiExportLanguage] = useState<string | null>(
+    null,
+  );
+  const availableWikiLanguages = Object.keys(i18n.store.data).sort((a, b) =>
+    languageCodeToDisplay(a).localeCompare(languageCodeToDisplay(b)),
+  );
+  const selectedWikiLanguage =
+    wikiExportLanguage ?? i18n.resolvedLanguage ?? "en";
 
   const [filteredApps, findSimilarApps] = useFilter({ apps, ...state });
   if (filteredApps.length > 300 && state.view !== "list") {
@@ -299,16 +308,40 @@ export function Search({ apps }: { apps: App[] }) {
           ) : (
             <main>
               {filteredApps.length > 0 ? (
-                <div id="compare" className="table">
-                  <LazyInitMore>
-                    <Compare
-                      apps={filteredApps}
-                      lang={i18n.resolvedLanguage || "en"}
-                      state={state}
-                      isInitState={isInitState}
-                    />
-                  </LazyInitMore>
-                </div>
+                <>
+                  <div className="mx-5 mb-3 flex items-center gap-3 md:mx-18">
+                    <label
+                      htmlFor="wiki-export-language"
+                      className="text-sm font-medium"
+                    >
+                      {t("compare.exportLanguage")}
+                    </label>
+                    <select
+                      id="wiki-export-language"
+                      className="rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      value={selectedWikiLanguage}
+                      onChange={(event) =>
+                        setWikiExportLanguage(event.target.value)
+                      }
+                    >
+                      {availableWikiLanguages.map((code) => (
+                        <option key={code} value={code}>
+                          {languageCodeToDisplay(code)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div id="compare" className="table">
+                    <LazyInitMore>
+                      <Compare
+                        apps={filteredApps}
+                        lang={selectedWikiLanguage}
+                        state={state}
+                        isInitState={isInitState}
+                      />
+                    </LazyInitMore>
+                  </div>
+                </>
               ) : (
                 <NoResults />
               )}

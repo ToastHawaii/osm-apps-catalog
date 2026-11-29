@@ -229,6 +229,7 @@
   "category.winterSport.description": "{{numberOfApps}} Apps für Skifahren und andere Wintersportarten.",
   "close": "Schliessen",
   "compare": "Vergleichen",
+  "compare.exportLanguage": "Sprache für Wiki-Export",
   "compare.group.header.accessibility": "Zugänglichkeit",
   "compare.group.header.editing": "Bearbeiten",
   "compare.group.header.general": "Allgemein",
