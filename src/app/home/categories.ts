@@ -1,4 +1,5 @@
-import { getUserRegion } from "@lib/utils/getUserRegion";
+import { getUserRegionInfo } from "@lib/utils/getUserRegion";
+import i18next from "i18next";
 import { App } from "@shared/data/App";
 import {
   offlineUse,
@@ -244,14 +245,25 @@ export function categories(
     {
       id: "country",
       loadData: () => {
-        const userRegion = getUserRegion();
+        const userRegion = getUserRegionInfo();
         if (!userRegion) {
           return undefined;
         }
-        const parts = userRegion?.split(", ");
+        const parts = userRegion.region.split(", ");
+        let label = parts[parts.length - 1];
+        if (typeof Intl.DisplayNames === "function") {
+          try {
+            label =
+              new Intl.DisplayNames([i18next.resolvedLanguage || "en"], {
+                type: "region",
+              }).of(userRegion.countryCode) || label;
+          } catch {
+            // Keep the original country name when the locale is unavailable.
+          }
+        }
         return {
-          label: parts[parts?.length - 1],
-          full: userRegion,
+          label,
+          full: userRegion.region,
         };
       },
       name: function () {
