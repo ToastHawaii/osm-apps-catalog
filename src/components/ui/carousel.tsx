@@ -138,15 +138,11 @@ function CarouselContent({
 }: React.ComponentProps<"div"> & { showScrollFade?: boolean }) {
   const { carouselRef, orientation, canScrollPrev, canScrollNext } =
     useCarousel();
-  const fadeHorizontalEdges = showScrollFade && orientation === "horizontal";
 
-  return (
+  const viewport = (
     <div
       ref={carouselRef}
-      className={cn(
-        "overflow-hidden",
-        fadeHorizontalEdges && "relative isolate",
-      )}
+      className="overflow-hidden"
       data-slot="carousel-content"
     >
       <div
@@ -157,16 +153,24 @@ function CarouselContent({
         )}
         {...props}
       />
-      {fadeHorizontalEdges && canScrollPrev && (
+    </div>
+  );
+
+  if (!showScrollFade || orientation !== "horizontal") return viewport;
+
+  return (
+    <div className="relative isolate">
+      {viewport}
+      {canScrollPrev && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-linear-to-r from-background"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-linear-to-r from-background sm:w-16"
         />
       )}
-      {fadeHorizontalEdges && canScrollNext && (
+      {canScrollNext && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-linear-to-l from-background"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-linear-to-l from-background sm:w-16"
         />
       )}
     </div>
