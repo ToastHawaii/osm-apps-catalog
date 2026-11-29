@@ -3,6 +3,10 @@ import { State } from "../app/ui/lib/State";
 import { getUserOS } from "../lib/utils/getUserOS";
 import { isEmpty, isEqual, pickBy, uniq } from "lodash";
 
+function getListParam(params: URLSearchParams, key: string): string[] {
+  return params.get(key)?.split("+").filter(Boolean) || [];
+}
+
 function getBrowserContext() {
   const userPlatform = getUserOS();
 
@@ -29,14 +33,13 @@ export function useSearchState() {
     {
       lang: searchParams.get("lang") || "",
       search: searchParams.get("search") || "",
-      tags: searchParams.get("tags")?.split("+") || [],
-      topics: searchParams.get("topics")?.split("+") || [],
-      languages: searchParams.get("languages")?.split("+") || [],
-      platforms: searchParams.get("platforms")?.split("+") || [],
-      programmingLanguages:
-        searchParams.get("programmingLanguages")?.split("+") || [],
-      coverage: searchParams.get("coverage")?.split("+") || [],
-      contribute: searchParams.get("contribute")?.split("+") || [],
+      tags: getListParam(searchParams, "tags"),
+      topics: getListParam(searchParams, "topics"),
+      languages: getListParam(searchParams, "languages"),
+      platforms: getListParam(searchParams, "platforms"),
+      programmingLanguages: getListParam(searchParams, "programmingLanguages"),
+      coverage: getListParam(searchParams, "coverage"),
+      contribute: getListParam(searchParams, "contribute"),
       category: searchParams.get("category") || "all",
       view: searchParams.get("view") || "list",
     } as State,
