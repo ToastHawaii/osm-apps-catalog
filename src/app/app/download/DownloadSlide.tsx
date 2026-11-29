@@ -1,4 +1,5 @@
 import { DownloadButton } from "@app/app/download/DownloadButton";
+import { hasStoreDownload, isWebApp } from "@app/app/download/availability";
 import {
   CopyleftIcon,
   Diamond02Icon,
@@ -21,7 +22,6 @@ import { getHuaweiAppGallery } from "@shared/utils/links/getHuaweiAppGallery";
 import { getMicrosoftStore } from "@shared/utils/links/getMicrosoftStore";
 import { ReactJoin } from "@shared/utils/ReactJoin";
 import { getHostIcon } from "@shared/utils/url";
-import { some } from "lodash";
 import React from "react";
 import { useTranslation, Trans } from "react-i18next";
 
@@ -125,6 +125,9 @@ export function DownloadSlide({
       <DownloadButton
         app={app}
         {...link}
+        label={t("app.download.action.downloadFrom", {
+          store: link.label,
+        })}
         key={link.key}
         variant={variant}
         onClick={onDownloadClick}
@@ -137,7 +140,7 @@ export function DownloadSlide({
       {app.website && (
         <>
           <div className="mt-6 mb-2">
-            {app.platform.length === 1 && app.platform[0] === "Web" ? (
+            {isWebApp(app) ? (
               <Trans
                 i18nKey="app.download.visitWebApp"
                 values={{
@@ -162,7 +165,11 @@ export function DownloadSlide({
           <div className="flex flex-wrap gap-2">
             <DownloadButton
               app={app}
-              label={t("app.install.website")}
+              label={t(
+                isWebApp(app)
+                  ? "app.download.action.openWebApp"
+                  : "app.download.action.visitWebsite",
+              )}
               href={app.website}
               onClick={onDownloadClick}
             />
@@ -202,7 +209,7 @@ export function DownloadSlide({
           </>
         ))}
 
-      {!app.website && !some(app.install) && !!app.sourceCode && (
+      {!app.website && !hasStoreDownload(app) && !!app.sourceCode && (
         <>
           <div className="mt-6 mb-2">
             {app.platform.length > 0 ? (
@@ -228,7 +235,7 @@ export function DownloadSlide({
             <DownloadButton
               app={app}
               icon={getHostIcon(app.sourceCode, SourceCodeSquareIcon)}
-              label={t("app.sourceCode")}
+              label={t("app.download.action.viewSource")}
               href={app.sourceCode}
               onClick={onDownloadClick}
             />
