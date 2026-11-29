@@ -72,7 +72,7 @@ export function Tech({ apps }: { apps: App[] }) {
               img: (
                 <img
                   src="/assets/osm-apps-logo-big.png"
-                  alt="OSM Apps Catalog logo"
+                  alt=""
                   className="w-45 lg:-my-6 lg:w-54"
                 />
               ),

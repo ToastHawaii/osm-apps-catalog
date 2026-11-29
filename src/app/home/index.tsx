@@ -112,7 +112,7 @@ export function Home({ apps }: { apps: App[] }) {
               img: (
                 <img
                   src="/assets/osm-apps-logo-big.png"
-                  alt="OSM Apps Catalog logo"
+                  alt=""
                   className="w-45 lg:-my-6 lg:w-54"
                 />
               ),
@@ -132,7 +132,7 @@ export function Home({ apps }: { apps: App[] }) {
             ))}
           {apps.length > 0 && (
             <div className="my-10 w-full px-3 md:px-16">
-              <div role="list" className="">
+              <div role="list">
                 <div className="p-2">
                   <Item
                     className="flex flex-col gap-6 overflow-hidden border-none bg-purple-50 px-10 py-8 sm:flex-row"

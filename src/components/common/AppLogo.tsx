@@ -3,7 +3,6 @@ import { isLikelyLogo } from "../../lib/utils/isLikelyLogo";
 import { App } from "@shared/data/App";
 import { calculateFilter } from "@shared/data/calculateFilter";
 import React from "react";
-import { useTranslation } from "react-i18next";
 import { extractHost, hasHost } from "@shared/utils/url";
 
 export function AppLogo({
@@ -13,7 +12,6 @@ export function AppLogo({
   app: App;
   loadOnInit?: boolean | undefined;
 }) {
-  const { t } = useTranslation();
 
   const defaultLogo = "https://wiki.openstreetmap.org/w/images/c/ca/Map-14.svg";
 
@@ -51,7 +49,7 @@ export function AppLogo({
       src={defaultLogo}
       dynamicSrc={logos.join(" ")}
       expectedWidth={60}
-      alt={t("app.logoAlt", { name: app.name })}
+      alt=""
       loadOnInit={loadOnInit}
     />
   );

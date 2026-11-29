@@ -37,13 +37,10 @@ export function AppCompact({
 
   return (
     <div className="relative py-2">
-      <Item
-        variant="outline"
-        asChild
-        role="listitem"
-        className="h-full shadow-md"
-      >
+      <Item variant="outline" asChild className="h-full shadow-md">
         <Link
+          role="listitem"
+
           to={routes.app({ app: app.id })}
 
           data-goatcounter-click={`/app/${app.id}`}

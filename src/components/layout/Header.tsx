@@ -137,7 +137,7 @@ export function Header() {
           >
             <img
               src="/assets/osm-apps-logo-small.png"
-              alt="OSM App Catalog"
+              alt=""
               className="mr-1 h-6 w-6"
             />{" "}
             {!isTechView ? (
