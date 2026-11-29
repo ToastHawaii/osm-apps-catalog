@@ -292,7 +292,9 @@ export function convert(a: App) {
 
 export function print(a: App) {
   const outputFormats = upperCase(a.rendering?.rendererOutputFormats);
-  if (some(outputFormats, ["SVG", "PDF", "PNG"])) {
+  if (
+    some(outputFormats, ["SVG", "PDF", "PNG", "PORTABLE NETWORK GRAPHICS"])
+  ) {
     return true;
   }
 

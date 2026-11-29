@@ -148,6 +148,9 @@ export function transform(result: any) {
       appleStoreID: result.apple?.value,
       microsoftAppID: result.microsoft?.value,
     },
+    rendering: {
+      rendererOutputFormats: toValues(result.writableFormats?.value),
+    },
     hasGoal: {
       crowdsourcingStreetLevelImagery: result.streetImg
         ? result.streetImg.value === "y"
@@ -459,6 +462,28 @@ ${Filter}
   OPTIONAL { ?item wdt:P5885 ?microsoft. }
 }
 GROUP BY ?item 
+`,
+  // Writable file formats
+  `
+SELECT DISTINCT
+  ?item
+  (GROUP_CONCAT(DISTINCT ?writableFormatLabel; SEPARATOR = ";") AS ?writableFormats)
+WHERE {
+${Filter}
+
+  ?item wdt:P1073 ?writableFormat.
+  OPTIONAL {
+    ?writableFormat rdfs:label ?writableFormatEn
+    FILTER(LANG(?writableFormatEn) = "en")
+  }
+  OPTIONAL {
+    ?writableFormat rdfs:label ?writableFormatMul
+    FILTER(LANG(?writableFormatMul) = "mul")
+  }
+  BIND(COALESCE(?writableFormatEn, ?writableFormatMul) AS ?writableFormatLabel)
+  FILTER(BOUND(?writableFormatLabel))
+}
+GROUP BY ?item
 `,
   // Last release
   `
