@@ -7,6 +7,12 @@ import { getPlatformDisplay } from "@actions/lib/getPlatformDisplay";
 import { getProgrammingLanguageDisplay } from "@actions/lib/getProgrammingLanguageDisplay";
 import { isFreeAndOpenSourceLicense } from "@actions/lib/isFreeAndOpenSource";
 import { createOctokit } from "@actions/lib/crawler/createOctokit";
+import {
+  getGitHubDescriptionForMode,
+  getGitHubDescriptionSourceLanguage,
+  getReliableGitHubDescriptionLanguage,
+  type GitHubDescriptionMode,
+} from "@actions/lib/crawler/gitHubDescription";
 import { getBlackList } from "@actions/lib/getBlackList";
 
 const ignoredTopics = [
@@ -91,16 +97,18 @@ const ignoredTopics = [
   "interline-io",
 ];
 
-export function transformGitHubResult(eld: any, result: any) {
+export function transformGitHubResult(
+  eld: any,
+  result: any,
+  descriptionMode: GitHubDescriptionMode = "english",
+) {
   let language: string | undefined;
   if (
     result.description &&
     (words(result.description).length >= 6 || result.description.length > 42)
   ) {
     const detected = eld.detect(result.description);
-    if (detected.isReliable()) {
-      language = detected.language;
-    }
+    language = getReliableGitHubDescriptionLanguage(detected);
   }
 
   const topics = result.repositoryTopics.nodes.map(
@@ -118,7 +126,11 @@ export function transformGitHubResult(eld: any, result: any) {
       .join(" "),
     unmaintained: result.isArchived,
     lastRelease: result.latestRelease?.publishedAt.substring(0, 10),
-    description: result.descriptionHTML || "",
+    description: getGitHubDescriptionForMode(
+      result.descriptionHTML || "",
+      language,
+      descriptionMode,
+    ),
     images: result.usesCustomOpenGraphImage ? [result.openGraphImageUrl] : [],
     logos: [],
     website: toUrl(result.homepageUrl),
@@ -177,6 +189,7 @@ export function transformGitHubResult(eld: any, result: any) {
     source: [
       {
         name: "GitHub",
+        language: getGitHubDescriptionSourceLanguage(language),
         wiki: "",
         url: result.url,
         lastChange: result.updatedAt,

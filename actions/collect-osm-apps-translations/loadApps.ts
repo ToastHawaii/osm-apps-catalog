@@ -11,8 +11,10 @@ import { getKnownApps } from "@actions/lib/getKnownApps";
 // import { loadAppsFromTagInfoProjects } from "@actions/lib/utilities/loadAppsFromSource/tagInfo";
 import { loadAppsFromWikidata } from "@actions/lib/loadAppsFromSource/wikidata";
 import { AppTranslationQueries } from "@actions/lib/crawler/wikidata";
+import { loadAppsFromGitHub } from "@actions/lib/loadAppsFromSource/gitHub";
+import { createOctokit } from "@actions/lib/crawler/createOctokit";
 
-export async function loadApps(/*githubToken: string*/) {
+export async function loadApps(octokit: ReturnType<typeof createOctokit>) {
   const knownApps = await getKnownApps();
 
   const appsByLang: Record<string, App[]> = {};
@@ -24,11 +26,15 @@ export async function loadApps(/*githubToken: string*/) {
       loadAppsFromOsmWikiLayers(languageMode),
       loadAppsFromWikidata(AppTranslationQueries),
       loadAppsFromOsmWikiServiceItems(languageMode),
-      // loadAppsFromGitHub(githubToken),
+      loadAppsFromGitHub(octokit, "localized"),
       // loadAppsFromTagInfoProjects(),
     ]),
   )
     .flatMap((a) => a)
+    .filter(
+      (app) =>
+        !!app.source[0].language && app.source[0].language !== "en",
+    )
     .groupBy((app) => app.source[0].language)
     .forEach((apps, lang) => {
       appsByLang[lang] = [];

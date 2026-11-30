@@ -15,7 +15,7 @@ export async function run(): Promise<void> {
   try {
     const octokit = createOctokit(core.getInput("ghToken"));
 
-    const apps = chain(await loadApps(/* octokit */))
+    const apps = chain(await loadApps(octokit))
       .map((apps, lang) => ({
         filePath: `docs/api/apps/all.${lang}.json`,
         content: JSON.stringify(
