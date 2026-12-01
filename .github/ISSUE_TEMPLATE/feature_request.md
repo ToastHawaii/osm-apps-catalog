@@ -1,7 +1,7 @@
 ---
 name: Feature request
 about: Suggest an idea for this project
-title: ''
+title: 'Draft: '
 labels: enhancement
 assignees: ''
 
@@ -18,8 +18,12 @@ Before opening a new issue, please search for keywords in the issues to make sur
 
 ### Proposal
 
-<!-- How are we going to solve the problem? -->
+<!-- 
+How are we going to solve the problem? 
+
+This can also be left blank and discussed. 
+-->
 
 ### Links / references / screenshots
 
-<!-- Put here some references, links (ex. link this issue to already existing issues that concern this one or have similar approaches) and screenshots -->
+<!-- Put here some references, links (ex. link this issue to already existing issues that concern this one or have similar approaches) and screenshots. If there is nothing yet, leave this section blank. -->

@@ -2,7 +2,7 @@
 name: Bug report
 about: Report something you expected differently.
 title: ''
-labels: bug, enhancement
+labels: bug
 assignees: ''
 
 ---

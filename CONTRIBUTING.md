@@ -28,7 +28,7 @@ You can find the sources by going to the detail view of an app in the [OSM Apps 
 ## Issues
 [Report bugs](https://github.com/ToastHawaii/osm-apps-catalog/issues/new?template=bug_report.md), [discuss ideas](https://github.com/ToastHawaii/osm-apps-catalog/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement) and [propose features](https://github.com/ToastHawaii/osm-apps-catalog/issues/new?template=feature_request.md) for the OSM Apps Catalog.
 
-You can [upvote features](https://github.com/ToastHawaii/osm-apps-catalog/issues) you would like to see.
+You can [upvote features](https://github.com/ToastHawaii/osm-apps-catalog/issues) you would like to see by reacting with a thumbs-up.
 
 ## Code
 The OSM Apps Catalog is a single-page application (SPA) with no server-side backend. The data is collected by GitHub Actions, which run once a day (or once a week), gather data from various sources, and generate [JSON files](https://github.com/ToastHawaii/osm-apps-catalog/tree/main/docs/api/apps).
@@ -62,7 +62,10 @@ npm run actions:collect-osm-apps-translations:start # collect all app meta data 
 ### Code submissions 
 Please take a moment to read the [Code of Conduct](https://github.com/ToastHawaii/osm-apps-catalog/blob/main/CODE_OF_CONDUCT.md) before proceeding. Everyone should feel comfortable contributing to the OSM Apps Catalog.
 
-The best way to start is with a [good first issue](https://github.com/ToastHawaii/osm-apps-catalog/contribute).
+The best way to start is with a [good first issue](https://github.com/ToastHawaii/osm-apps-catalog/contribute). \
+*Issues tagged for new contributors are meant as learning opportunities, not as items that need to be addressed with urgency. Using AI for these issues removes the opportunity to learn, both from you and other contributors.*
+
+Please understand that most [enhancements](https://github.com/ToastHawaii/osm-apps-catalog/issues?q=is%3Aissue+state%3Aopen+label%3Aenhancement) are drafts or ideas and are not yet ready to be implemented. If you'd like to work on one, please leave a comment. Also, pay attention to the [milestones](https://github.com/ToastHawaii/osm-apps-catalog/milestones?sort=title&direction=asc)—they indicate the priority. 
 
 #### You have a bug fix?
 Simply [start a ticket using the bug template](https://github.com/ToastHawaii/osm-apps-catalog/issues/new?template=bug_report.md). Commit your bug fix as a pull request referring to the ticket.
