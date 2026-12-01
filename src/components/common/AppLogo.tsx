@@ -12,7 +12,6 @@ export function AppLogo({
   app: App;
   loadOnInit?: boolean | undefined;
 }) {
-
   const defaultLogo = "https://wiki.openstreetmap.org/w/images/c/ca/Map-14.svg";
 
   const logos = [...app.logos, ...app.images.filter(isLikelyLogo)];
