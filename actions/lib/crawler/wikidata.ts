@@ -181,7 +181,7 @@ export function transform(result: any) {
 }
 
 export async function request(query: string) {
-  const base = "https://query.wikidata.org/sparql";
+  const base = "https://query-next.wikidata.org/sparql";
 
   const params: any = {};
 
