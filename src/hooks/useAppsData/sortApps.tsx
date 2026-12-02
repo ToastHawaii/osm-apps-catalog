@@ -14,7 +14,7 @@ export function sortApps(apps: App[], userContext: UserContext) {
   const languagesUp = uniq(languages).map(toUpper);
 
   const userRegion = userContext.region;
-  const coverage = userRegion ? uniq(["Worldwide", userRegion]) : [];
+  const coverage = userRegion ? ["Worldwide", userRegion.fullName] : [];
   const coverageUp = coverage.map(toUpper);
 
   if (languagesUp.length > 0 || coverageUp.length > 0) {

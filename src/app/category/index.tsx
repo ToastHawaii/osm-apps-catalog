@@ -17,7 +17,7 @@ import { useRoute } from "@hooks/useRoute";
 import { useNavigate } from "react-router";
 
 export function Category({ apps, id }: { apps: App[]; id: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { home } = useRoute();
   const navigate = useNavigate();
 
@@ -33,7 +33,9 @@ export function Category({ apps, id }: { apps: App[]; id: string }) {
     }
 
     let techView = false;
-    let category = homeCategories(t, filteredApps).find((c) => c.id === id);
+    let category = homeCategories(t, filteredApps, i18n).find(
+      (c) => c.id === id,
+    );
 
     if (!category) {
       category = techCategories(t, appsCopy).find((c) => c.id === id);

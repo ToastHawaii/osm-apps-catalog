@@ -19,7 +19,7 @@ import { upperCase } from "@shared/utils/string";
 const MaxNumberOfAppsPerCategory = 6;
 
 export function Home({ apps }: { apps: App[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const routes = useRoute();
   const platforms = usePlatformUrlParam();
 
@@ -47,7 +47,7 @@ export function Home({ apps }: { apps: App[] }) {
       filteredApps.splice(index, 1);
     });
 
-    const categories = categoryList(t, filteredApps).map((c) => ({
+    const categories = categoryList(t, filteredApps, i18n).map((c) => ({
       ...c,
       apps: [] as App[],
     }));

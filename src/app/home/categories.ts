@@ -1,4 +1,3 @@
-import { getUserRegion } from "@lib/utils/getUserRegion";
 import { App } from "@shared/data/App";
 import {
   offlineUse,
@@ -18,7 +17,7 @@ import {
   diversity,
   contributePhoto,
 } from "@shared/lib/filters";
-import { TFunction } from "i18next";
+import { TFunction, i18n } from "i18next";
 import { featureFlags } from "../../featureFlags";
 import {
   DefaultHide,
@@ -30,10 +29,12 @@ import {
 } from "@lib/tagsReorganizer";
 import { chain } from "lodash";
 import { getRecentlyViewed } from "@lib/recentlyViewed";
+import { getUserRegionInfo } from "@lib/utils/getUserRegion";
 
 export function categories(
   t: TFunction<"translation", undefined>,
   apps: App[],
+  i18n: i18n,
 ) {
   return [
     {
@@ -244,29 +245,34 @@ export function categories(
     {
       id: "country",
       loadData: () => {
-        const userRegion = getUserRegion();
+        const userRegion = getUserRegionInfo();
         if (!userRegion) {
           return undefined;
         }
-        const parts = userRegion?.split(", ");
+        const countryName =
+          new Intl.DisplayNames(i18n.language, {
+            type: "region",
+            fallback: "none",
+          }).of(userRegion.countryCode) || userRegion.countryName;
+
         return {
-          label: parts[parts?.length - 1],
-          full: userRegion,
+          countryName,
+          fullRegion: userRegion.fullName,
         };
       },
       name: function () {
         return t("category.country", {
-          country: this.loadData?.()?.label,
+          country: this.loadData?.()?.countryName,
         });
       },
       description: function (numberOfApps: number) {
         return t("category.country.description", {
           numberOfApps,
-          country: this.loadData?.()?.label,
+          country: this.loadData?.()?.countryName,
         });
       },
       nextIndex: function () {
-        const country = this.loadData?.()?.full?.toUpperCase();
+        const country = this.loadData?.()?.fullRegion?.toUpperCase();
         if (!country) {
           return -1;
         }
