@@ -72,7 +72,7 @@ export function Category({
         }}
         className="w-full px-5 md:px-18"
       >
-        <CarouselContent role="list" className="-ml-1">
+        <CarouselContent role="list" className="-ml-1" showScrollFade>
           {apps.map((app) => (
             <CarouselItem
               key={app.id}

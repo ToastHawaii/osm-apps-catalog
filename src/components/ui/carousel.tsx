@@ -96,11 +96,14 @@ function Carousel({
   React.useEffect(() => {
     if (!api) return;
     onSelect(api);
-    api.on("reInit", onSelect);
     api.on("select", onSelect);
+    api.on("reInit", onSelect);
+    api.on("resize", onSelect);
 
     return () => {
-      api?.off("select", onSelect);
+      api.off("select", onSelect);
+      api.off("reInit", onSelect);
+      api.off("resize", onSelect);
     };
   }, [api, onSelect]);
 
@@ -131,11 +134,15 @@ function Carousel({
     </CarouselContext.Provider>
   );
 }
+function CarouselContent({
+  className,
+  showScrollFade = false,
+  ...props
+}: React.ComponentProps<"div"> & { showScrollFade?: boolean }) {
+  const { carouselRef, orientation, canScrollPrev, canScrollNext } =
+    useCarousel();
 
-function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
-  const { carouselRef, orientation } = useCarousel();
-
-  return (
+  const viewport = (
     <div
       ref={carouselRef}
       className="overflow-hidden"
@@ -149,6 +156,26 @@ function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
         )}
         {...props}
       />
+    </div>
+  );
+
+  if (!showScrollFade || orientation !== "horizontal") return viewport;
+
+  return (
+    <div className="relative isolate">
+      {viewport}
+      {canScrollPrev && !canScrollNext && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-linear-to-r from-background"
+        />
+      )}
+      {canScrollNext && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-linear-to-l from-background"
+        />
+      )}
     </div>
   );
 }
