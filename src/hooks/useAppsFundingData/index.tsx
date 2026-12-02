@@ -7,17 +7,10 @@ import React, {
   useContext,
 } from "react";
 
-import { useTranslation } from "react-i18next";
-import { useUserContext } from "@hooks/useUserContext";
 import { Funding } from "@actions/lib/getValidatedFundings";
 import { fetchFundings } from "@hooks/useAppsFundingData/fetchFundings";
 
 function useAppsFundingDataInternal() {
-  const { i18n } = useTranslation();
-  const lang = i18n.language;
-
-  const userContext = useUserContext();
-
   const [fundings, setFundings] = useState<Funding[]>([]);
 
   useEffect(() => {
@@ -34,7 +27,7 @@ function useAppsFundingDataInternal() {
     return () => {
       cancelled = true;
     };
-  }, [lang, JSON.stringify(userContext.languages), userContext.region]);
+  }, []);
 
   return { fundings };
 }
