@@ -159,7 +159,7 @@ export function LanguageDisplay({ app }: { app: App }) {
     <Popover>
       <PopoverTrigger asChild>
         <Button
-          className="break-words whitespace-normal h-auto py-1"
+          className="h-auto py-1 break-words whitespace-normal"
           variant="outline"
           size="sm"
         >

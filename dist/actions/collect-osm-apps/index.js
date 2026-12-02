@@ -111716,7 +111716,7 @@ Warning.default = Warning
     exports.useTransition = function () {
       return resolveDispatcher().useTransition();
     };
-    exports.version = "19.3.0";
+    exports.version = "19.3.1";
     "undefined" !== typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ &&
       "function" ===
         typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.registerInternalModuleStop &&
@@ -112294,7 +112294,7 @@ exports.useSyncExternalStore = function (
 exports.useTransition = function () {
   return ReactSharedInternals.H.useTransition();
 };
-exports.version = "19.3.0";
+exports.version = "19.3.1";
 
 
 /***/ }),
@@ -112317,7 +112317,7 @@ if (process.env.NODE_ENV === 'production') {
 /***/ 3595:
 /***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
 
-const htmlparser = __nccwpck_require__(4220);
+const htmlparser = __nccwpck_require__(7921);
 const escapeStringRegexp = __nccwpck_require__(1199);
 const { isPlainObject } = __nccwpck_require__(3407);
 const parseSrcset = __nccwpck_require__(1689);
@@ -112337,8 +112337,8 @@ const svgAnimationTags = [
   'animate', 'animatecolor', 'animatemotion', 'animatetransform', 'set'
 ];
 // Attribute names that always name a URL sink, whatever
-// `allowedSchemesAppliedToAttributes` has been narrowed to. A namespace prefix
-// is ignored when matching, so `xlink:href` and any other prefixed spelling of
+// `allowedSchemesAppliedToAttributes` has been narrowed to. Each colon-separated
+// part of a name is matched, so `xlink:href` and any other prefixed spelling of
 // `href` are covered.
 const alwaysUrlAttributes = [ 'href' ];
 
@@ -112496,6 +112496,19 @@ function sanitizeHtml(html, options, _fallback) {
 
   options = Object.assign({}, sanitizeHtml.defaults, options);
   options.parser = Object.assign({}, htmlParserDefaults, options.parser);
+
+  // Outside SVG and MathML, browsers parse `<![CDATA[` as a bogus comment that
+  // ends at the first `>`, but htmlparser2 reads it to `]]>`, which hides any
+  // markup between those two points from us, such as a `<noscript>` start tag
+  // that makes the browser treat what follows as raw text
+  // (GHSA-2rjc-9xvg-45j7). Spelling the `[` as a character reference makes
+  // htmlparser2 read a bogus comment ending at the first `>` too. In attribute
+  // values and text the reference decodes to the same characters. A real CDATA
+  // section in SVG or MathML is read the same way, so its text is dropped or
+  // sanitized as markup rather than kept as text.
+  if (typeof html === 'string' && !options.parser.xmlMode) {
+    html = html.replaceAll('<![CDATA[', '<!&#91;CDATA[');
+  }
 
   const logger = loggerFor(options);
 
@@ -112987,12 +113000,26 @@ function sanitizeHtml(html, options, _fallback) {
 
       if (options.disallowedTagsMode === 'completelyDiscard' && !tagAllowed(tag)) {
         text = '';
-      } else if (tag && tagAllowed(tag) && (options.disallowedTagsMode === 'discard' || options.disallowedTagsMode === 'completelyDiscard') && ((tag === 'script') || (tag === 'style'))) {
-        // htmlparser2 gives us these as-is. Escaping them ruins the content. Allowing
+      } else if (tag && tagAllowed(tag) && (options.disallowedTagsMode === 'discard' || options.disallowedTagsMode === 'completelyDiscard') && tag === 'script') {
+        // htmlparser2 gives us this as-is. Escaping it ruins the content. Allowing
         // script tags is, by definition, game over for XSS protection, so if that's
-        // your concern, don't allow them. The same is essentially true for style tags
-        // which have their own collection of XSS vectors.
+        // your concern, don't allow them.
         result += text;
+      } else if (tag && tagAllowed(tag) && (options.disallowedTagsMode === 'discard' || options.disallowedTagsMode === 'completelyDiscard') && tag === 'style') {
+        // Style tags have their own collection of XSS vectors, but their content
+        // must at least not become markup. Inside svg or math (allowed or not,
+        // as parsed or as output by `transformTags`), a browser may parse a
+        // <style> as an SVG or MathML element whose content is markup where
+        // htmlparser2 saw an HTML raw-text element (e.g. inside
+        // <annotation-xml>), or htmlparser2 may have decoded `&lt;` in its
+        // content, so a `<` could open a tag. There, write it as a CSS escape,
+        // which means the same in a stylesheet and is plain text in markup.
+        // Other stylesheets are left alone (GHSA-6wrv-5cp6-h3c5).
+        result += stack.some(frame => [ frame.tag, frame.name ].some(
+          name => name === 'svg' || name === 'math'
+        ))
+          ? text.replace(/</g, '\\3c ')
+          : text;
       } else if (tag && tagAllowed(tag) && (options.disallowedTagsMode === 'discard' || options.disallowedTagsMode === 'completelyDiscard') && (tag === 'textarea' || tag === 'xmp')) {
         // <textarea> and <xmp> hold text that must not be re-emitted verbatim:
         // if a raw `<` survives into the output it can reopen a tag when the
@@ -113219,7 +113246,7 @@ function sanitizeHtml(html, options, _fallback) {
     // is followed by a 100% syntactically valid entity or not, and escaped
     // if it is not. If this bothers you, don't set parser.decodeEntities
     // to false. (The default is true.)
-    s = s.replace(/&(?![a-zA-Z0-9#]{1,20};)/g, '&amp;') // Match ampersands not part of existing HTML entity
+    s = s.replace(/&(?![a-zA-Z0-9#]+;)/g, '&amp;') // Match ampersands not part of existing HTML entity
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
     if (quote) {
@@ -113336,29 +113363,32 @@ function sanitizeHtml(html, options, _fallback) {
   // that are not URL sinks, such as `fill` or `opacity`, are unaffected.
   function animatesUrlAttribute(name, attribs) {
     // In an XML serialization a prefixed name such as `svg:animate` is the same
-    // element as `animate`, so match on the local name (GHSA-374f-7chj-9948).
-    if (svgAnimationTags.indexOf(localPart(name)) === -1) {
+    // element as `animate`, so match on the parts of the name
+    // (GHSA-374f-7chj-9948).
+    if (!nameParts(name).some(part => svgAnimationTags.includes(part))) {
       return false;
     }
     const schemeCheckedAttributes = options.allowedSchemesAppliedToAttributes || [];
     return Object.keys(attribs || {}).some(function(attributeName) {
-      if (localPart(attributeName) !== 'attributename') {
+      if (!nameParts(attributeName).includes('attributename')) {
         return false;
       }
       const target = (attribs[attributeName] || '').trim().toLowerCase();
-      // The target may be namespace prefixed (`xlink:href`). Which prefixes are
-      // in scope depends on the document, so consider the local name too.
-      const localName = target.slice(target.lastIndexOf(':') + 1);
-      return alwaysUrlAttributes.indexOf(localName) !== -1 ||
-        schemeCheckedAttributes.indexOf(target) !== -1 ||
-        schemeCheckedAttributes.indexOf(localName) !== -1;
+      // The target may be namespace prefixed (`xlink:href`), and which prefixes
+      // are in scope depends on the document. Browsers also differ in how they
+      // split a name with more than one colon: current Chrome resolves
+      // `xlink:href:x` to `xlink:href` (GHSA-8g6g-w2rq-xcmc). So consider the
+      // full name and every part of it.
+      return schemeCheckedAttributes.includes(target) ||
+        nameParts(target).some(part => alwaysUrlAttributes.includes(part) ||
+          schemeCheckedAttributes.includes(part));
     });
   }
 
-  // Lowercased name with any namespace prefix removed.
-  function localPart(name) {
-    const lower = name.toLowerCase();
-    return lower.slice(lower.lastIndexOf(':') + 1);
+  // The lowercased parts of a name between colons, any of which a browser may
+  // take as its local name.
+  function nameParts(name) {
+    return name.toLowerCase().split(':').map(part => part.trim());
   }
 
   function parseUrl(value) {
@@ -119745,7 +119775,7 @@ module.exports = { nanoid, customAlphabet }
 
 /***/ }),
 
-/***/ 4220:
+/***/ 7921:
 /***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
 
 "use strict";
@@ -119767,7 +119797,7 @@ __nccwpck_require__.d(__webpack_exports__, {
   parseFeed: () => (/* binding */ parseFeed)
 });
 
-// NAMESPACE OBJECT: ./node_modules/sanitize-html/node_modules/domelementtype/dist/index.js
+// NAMESPACE OBJECT: ./node_modules/domelementtype/dist/index.js
 var dist_namespaceObject = {};
 __nccwpck_require__.r(dist_namespaceObject);
 __nccwpck_require__.d(dist_namespaceObject, {
@@ -119784,7 +119814,7 @@ __nccwpck_require__.d(dist_namespaceObject, {
   isTag: () => (isTag)
 });
 
-// NAMESPACE OBJECT: ./node_modules/sanitize-html/node_modules/domutils/dist/index.js
+// NAMESPACE OBJECT: ./node_modules/domutils/dist/index.js
 var domutils_dist_namespaceObject = {};
 __nccwpck_require__.r(domutils_dist_namespaceObject);
 __nccwpck_require__.d(domutils_dist_namespaceObject, {
@@ -119825,115 +119855,202 @@ __nccwpck_require__.d(domutils_dist_namespaceObject, {
   uniqueSort: () => (uniqueSort)
 });
 
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/entities/dist/decode-codepoint.js
+;// CONCATENATED MODULE: ./node_modules/entities/dist/decode-codepoint.js
 // Adapted from https://github.com/mathiasbynens/he/blob/36afe179392226cf1b6ccdb16ebbb7a5a844d93a/src/he.js#L106-L134
-const decodeMap = new Map([
-    [0, 65_533],
-    // C1 Unicode control character reference replacements
-    [128, 8364],
-    [130, 8218],
-    [131, 402],
-    [132, 8222],
-    [133, 8230],
-    [134, 8224],
-    [135, 8225],
-    [136, 710],
-    [137, 8240],
-    [138, 352],
-    [139, 8249],
-    [140, 338],
-    [142, 381],
-    [145, 8216],
-    [146, 8217],
-    [147, 8220],
-    [148, 8221],
-    [149, 8226],
-    [150, 8211],
-    [151, 8212],
-    [152, 732],
-    [153, 8482],
-    [154, 353],
-    [155, 8250],
-    [156, 339],
-    [158, 382],
-    [159, 376],
-]);
 /**
- * Replace the given code point with a replacement character if it is a
- * surrogate or is outside the valid range. Otherwise return the code
- * point unchanged.
+ * C1 Unicode control character reference replacements (code points 128–159).
+ * Index i gives the replacement for code point 128+i; 0 means "no replacement".
+ */
+const c1 = [
+    8364, 0, 8218, 402, 8222, 8230, 8224, 8225, 710, 8240, 352, 8249, 338, 0,
+    381, 0, 0, 8216, 8217, 8220, 8221, 8226, 8211, 8212, 732, 8482, 353, 8250,
+    339, 0, 382, 376,
+];
+/**
+ * True for NUL, UTF-16 surrogates, and values past U+10FFFF.
+ * @param codePoint Unicode code point to check.
+ */
+function isInvalidCodePoint(codePoint) {
+    return (codePoint === 0 ||
+        (codePoint >= 0xd8_00 && codePoint <= 0xdf_ff) ||
+        codePoint > 0x10_ff_ff);
+}
+/**
+ * Replace the given code point with U+FFFD if it is NUL (0), a surrogate, or
+ * outside the valid Unicode range. Code points in the C1 controls range
+ * (128–159) are remapped to their Windows-1252 equivalents, following the
+ * HTML spec. All other code points are returned unchanged.
  * @param codePoint Unicode code point to convert.
  */
 function replaceCodePoint(codePoint) {
-    if ((codePoint >= 0xd8_00 && codePoint <= 0xdf_ff) ||
-        codePoint > 0x10_ff_ff) {
+    if (isInvalidCodePoint(codePoint)) {
         return 0xff_fd;
     }
-    return decodeMap.get(codePoint) ?? codePoint;
+    if (codePoint >= 128 && codePoint <= 159) {
+        return c1[codePoint - 128] || codePoint;
+    }
+    return codePoint;
+}
+/**
+ * XML numeric character references are the referenced Unicode code point.
+ * Invalid values still become U+FFFD; the HTML Windows-1252 C1 remap is not
+ * applied.
+ * @see https://www.w3.org/TR/xml/#NT-CharRef
+ * @param codePoint Unicode code point to convert.
+ */
+function decode_codepoint_replaceCodePointXML(codePoint) {
+    return isInvalidCodePoint(codePoint) ? 0xff_fd : codePoint;
+}
+/**
+ * Convert the code point of a decoded numeric entity to a string, replacing
+ * invalid values.
+ *
+ * Fast path for plain BMP code points: [1..0x7F] and [0xA0..0xD7FF] pass
+ * `replaceCodePoint` unchanged (no NUL, C1 remap, surrogate, or out-of-range
+ * handling) and fit a single charCode. 0xd760 = 0xD800 (the first surrogate)
+ * - 0xA0.
+ * @param codePoint Unicode code point to convert.
+ */
+function decode_codepoint_codePointToString(codePoint) {
+    return (codePoint - 1) >>> 0 < 0x7f || (codePoint - 0xa0) >>> 0 < 0xd7_60
+        ? String.fromCharCode(codePoint)
+        : String.fromCodePoint(replaceCodePoint(codePoint));
 }
 //# sourceMappingURL=decode-codepoint.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/entities/dist/internal/bin-trie-flags.js
+;// CONCATENATED MODULE: ./node_modules/entities/dist/generated/decode-data-xml.js
+// Generated using scripts/write-decode-map.ts
+/** Packed XML decode trie data. */
+const xmlDecodeTree = /* #__PURE__ */ new Uint16Array([
+    512, 26_465, 29_036, 7, 0, 2, 4, 116, 24_638, 116, 24_636, 8693, 29_807,
+    24_610, 621, 1, 0, 0, 3, 112, 24_614, 111, 115, 24_615,
+]);
+//# sourceMappingURL=decode-data-xml.js.map
+;// CONCATENATED MODULE: ./node_modules/entities/dist/internal/bin-trie-flags.js
 /**
  * Bit flags & masks for the binary trie encoding used for entity decoding.
  *
- * Bit layout (16 bits total):
- * 15..14 VALUE_LENGTH   (+1 encoding; 0 => no value)
- * 13     FLAG13.        If valueLength>0: semicolon required flag (implicit ';').
- *                       If valueLength==0: compact run flag.
- * 12..7  BRANCH_LENGTH  Branch length (0 => single branch in 6..0 if jumpOffset==char) OR run length (when compact run)
- * 6..0   JUMP_TABLE     Jump offset (jump table) OR single-branch char code OR first run char
+ * The trie is a flat `Uint16Array`. Every node starts with one header word:
+ *
+ *   15..14 VALUE_LENGTH   Number of words the value occupies, +1.
+ *                         0 = no value; 1 = value inline in bits 12..0;
+ *                         2/3 = value in the 1/2 words after the header.
+ *   13     FLAG13         If VALUE_LENGTH > 0: semicolon required ("strict"
+ *                         entity; `;` is never stored as a branch).
+ *                         If VALUE_LENGTH == 0: this node is a compact run.
+ *   12..7  BRANCH_LENGTH  Number of branches (or run length for runs).
+ *   6..0   JUMP_TABLE     Jump-table offset / single-branch char / first
+ *                         run char (see below).
+ *
+ * Branch data follows the header and any value words. Its shape is selected
+ * by (JUMP_TABLE, BRANCH_LENGTH) in the header:
+ *
+ *   Single branch  JUMP_TABLE = the only child's char, BRANCH_LENGTH = 0.
+ *                  No branch words; the child node follows immediately.
+ *   Jump table     JUMP_TABLE = first covered char (> 0), BRANCH_LENGTH =
+ *                  table length. One word per covered char: 0 = no branch,
+ *                  otherwise the child's offset from the END of the table,
+ *                  +1 (so 0 stays the no-branch sentinel).
+ *   Dictionary     JUMP_TABLE = 0, BRANCH_LENGTH = number of branches.
+ *                  ceil(n/2) words of sorted keys packed two per word
+ *                  (low byte first), then n pointer words storing the
+ *                  child's offset from the END of the branch data.
+ *   Compact run    VALUE_LENGTH = 0, FLAG13 set. BRANCH_LENGTH = run
+ *                  length (3..63), JUMP_TABLE = first char; remaining run
+ *                  chars packed two per word after the header. The target
+ *                  node follows the packed words immediately.
+ *
+ * Pointers are end-relative (rather than relative to the pointer's own
+ * position) because that makes the common "child encoded right after the
+ * branch data" case a small constant, which compresses far better. Offsets
+ * to already-encoded (shared) nodes wrap via uint16 modulo arithmetic; the
+ * decoder masks navigation results with `& 0xff_ff` to match.
  */
-var BinTrieFlags;
+var bin_trie_flags_BinTrieFlags;
 (function (BinTrieFlags) {
     BinTrieFlags[BinTrieFlags["VALUE_LENGTH"] = 49152] = "VALUE_LENGTH";
     BinTrieFlags[BinTrieFlags["FLAG13"] = 8192] = "FLAG13";
     BinTrieFlags[BinTrieFlags["BRANCH_LENGTH"] = 8064] = "BRANCH_LENGTH";
     BinTrieFlags[BinTrieFlags["JUMP_TABLE"] = 127] = "JUMP_TABLE";
-})(BinTrieFlags || (BinTrieFlags = {}));
+    /** Bits 12..0: the inline value of a VALUE_LENGTH = 1 header word. */
+    BinTrieFlags[BinTrieFlags["VALUE_MASK"] = 8191] = "VALUE_MASK";
+})(bin_trie_flags_BinTrieFlags || (bin_trie_flags_BinTrieFlags = {}));
 //# sourceMappingURL=bin-trie-flags.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/entities/dist/decode.js
+;// CONCATENATED MODULE: ./node_modules/entities/dist/decode.js
 
 
 
 
 var CharCodes;
 (function (CharCodes) {
+    CharCodes[CharCodes["AMP"] = 38] = "AMP";
     CharCodes[CharCodes["NUM"] = 35] = "NUM";
     CharCodes[CharCodes["SEMI"] = 59] = "SEMI";
     CharCodes[CharCodes["EQUALS"] = 61] = "EQUALS";
     CharCodes[CharCodes["ZERO"] = 48] = "ZERO";
     CharCodes[CharCodes["NINE"] = 57] = "NINE";
     CharCodes[CharCodes["LOWER_A"] = 97] = "LOWER_A";
-    CharCodes[CharCodes["LOWER_F"] = 102] = "LOWER_F";
     CharCodes[CharCodes["LOWER_X"] = 120] = "LOWER_X";
-    CharCodes[CharCodes["LOWER_Z"] = 122] = "LOWER_Z";
-    CharCodes[CharCodes["UPPER_A"] = 65] = "UPPER_A";
-    CharCodes[CharCodes["UPPER_F"] = 70] = "UPPER_F";
-    CharCodes[CharCodes["UPPER_Z"] = 90] = "UPPER_Z";
 })(CharCodes || (CharCodes = {}));
 /** Bit that needs to be set to convert an upper case ASCII character to lower case */
 const TO_LOWER_BIT = 0b10_0000;
+/*
+ * `parseNumericEntity` packs its two results into one 32-bit integer:
+ * `(consumed << CONSUMED_SHIFT) | codePoint`. The 21-bit code point field
+ * fits any valid Unicode value (max 0x10FFFF, clamped before packing); the
+ * consumed count excludes `&` and gets the remaining 11 bits. Extract it
+ * with `>>>` so the topmost bit isn't treated as a sign.
+ *
+ * Plain consts rather than a `const enum`: with `isolatedModules`, enum
+ * member reads compile to runtime property loads.
+ */
+const CONSUMED_SHIFT = 21;
+const CODE_POINT_MASK = 0x1f_ff_ff;
+/**
+ * Reserved consumed field for counts of at least 2047 characters after `&`.
+ * The true count is in `longNumericConsumed`.
+ */
+const CONSUMED_OVERFLOW = 0x7_ff;
+/**
+ * Side channel for numeric entities of at least 2048 characters including
+ * `&`. Set by `parseNumericEntity` when its consumed count reaches the
+ * reserved value `CONSUMED_OVERFLOW`; callers read the true count from here.
+ * A module-level slot avoids a tuple allocation on the hot path.
+ */
+let longNumericConsumed = 0;
+/**
+ * Extract the consumed count from a `parseNumericEntity` packed result,
+ * recovering the true length from `longNumericConsumed` when the packed
+ * field contains the sentinel. Read it before the next `parseNumericEntity`
+ * call, which may overwrite the side channel. This helper owns that protocol.
+ * @param packed Packed result of `parseNumericEntity`.
+ */
+function unpackConsumed(packed) {
+    const consumed = packed >>> CONSUMED_SHIFT;
+    return consumed === CONSUMED_OVERFLOW ? longNumericConsumed : consumed;
+}
+/**
+ * Unsigned subtraction trick: (code - lo) >>> 0 wraps negatives to large
+ * values, so a single `<=` covers the entire [lo..hi] range check.
+ * @param code Code point to check.
+ */
 function isNumber(code) {
-    return code >= CharCodes.ZERO && code <= CharCodes.NINE;
+    return (code - CharCodes.ZERO) >>> 0 <= 9;
 }
 function isHexadecimalCharacter(code) {
-    return ((code >= CharCodes.UPPER_A && code <= CharCodes.UPPER_F) ||
-        (code >= CharCodes.LOWER_A && code <= CharCodes.LOWER_F));
+    return ((code | TO_LOWER_BIT) - CharCodes.LOWER_A) >>> 0 <= 5; // F - a
 }
-function isAsciiAlphaNumeric(code) {
-    return ((code >= CharCodes.UPPER_A && code <= CharCodes.UPPER_Z) ||
-        (code >= CharCodes.LOWER_A && code <= CharCodes.LOWER_Z) ||
-        isNumber(code));
+function isAlpha(code) {
+    return ((code | TO_LOWER_BIT) - CharCodes.LOWER_A) >>> 0 <= 25; // Z - a
 }
 /**
  * Checks if the given character is a valid end character for an entity in an attribute.
  *
  * Attribute values that aren't terminated properly aren't parsed, and shouldn't lead to a parser error.
  * See the example in https://html.spec.whatwg.org/multipage/parsing.html#named-character-reference-state
- * @param code Code point to decode.
+ * @param code Code point to check.
  */
 function isEntityInAttributeInvalidEnd(code) {
-    return code === CharCodes.EQUALS || isAsciiAlphaNumeric(code);
+    return code === CharCodes.EQUALS || isAlpha(code) || isNumber(code);
 }
 var EntityDecoderState;
 (function (EntityDecoderState) {
@@ -119962,17 +120079,42 @@ class EntityDecoder {
     decodeTree;
     emitCodePoint;
     errors;
-    constructor(
-    /** The tree used to decode entities. */
+    /** The current state of the decoder. */
+    state = EntityDecoderState.EntityStart;
+    /** Characters that were consumed while parsing an entity. */
+    consumed = 1;
+    /**
+     * The result of the entity.
+     *
+     * For named entities: the trie index of the best legacy match so far
+     * (0 = none). For numeric entities: the accumulated code point.
+     */
+    result = 0;
+    /** The current index in the decode tree. */
+    treeIndex = 0;
+    /**
+     * Characters consumed since the last recorded legacy match, plus one.
+     * Invariant at the top of the `stateNamedEntity` loop: `excess` equals
+     * the number of unrecorded consumed characters + 1.
+     */
+    // biome-ignore lint/correctness/noUnusedPrivateClassMembers: False positive (read via destructuring)
+    excess = 1;
+    /** The mode in which the decoder is operating. */
+    decodeMode = DecodingMode.Strict;
+    /** The number of characters that have been consumed in the current run. */
     // biome-ignore lint/correctness/noUnusedPrivateClassMembers: False positive
+    runConsumed = 0;
+    constructor(
+    /** The predefined HTML or XML decode tree. */
     decodeTree, 
     /**
      * The function that is called when a codepoint is decoded.
      *
-     * For multi-byte named entities, this will be called multiple times,
-     * with the second codepoint, and the same `consumed` value.
+     * For named entities that decode to multiple code points, this will
+     * be called multiple times, with the second codepoint, and the same
+     * `consumed` value.
      * @param codepoint The decoded codepoint.
-     * @param consumed The number of bytes consumed by the decoder.
+     * @param consumed The number of characters consumed by the decoder.
      */
     emitCodePoint, 
     /** An object that is used to produce errors. */
@@ -119981,25 +120123,6 @@ class EntityDecoder {
         this.emitCodePoint = emitCodePoint;
         this.errors = errors;
     }
-    /** The current state of the decoder. */
-    state = EntityDecoderState.EntityStart;
-    /** Characters that were consumed while parsing an entity. */
-    consumed = 1;
-    /**
-     * The result of the entity.
-     *
-     * Either the result index of a numeric entity, or the codepoint of a
-     * numeric entity.
-     */
-    result = 0;
-    /** The current index in the decode tree. */
-    treeIndex = 0;
-    /** The number of characters that were consumed in excess. */
-    excess = 1;
-    /** The mode in which the decoder is operating. */
-    decodeMode = DecodingMode.Strict;
-    /** The number of characters that have been consumed in the current run. */
-    runConsumed = 0;
     /**
      * Resets the instance to make it reusable.
      * @param decodeMode Entity decoding mode to use.
@@ -120017,7 +120140,7 @@ class EntityDecoder {
      * Write an entity to the decoder. This can be called multiple times with partial entities.
      * If the entity is incomplete, the decoder will return -1.
      *
-     * Mirrors the implementation of `getDecoder`, but with the ability to stop decoding if the
+     * Mirrors the non-streaming `decodeWithTrie`, but with the ability to stop decoding if the
      * entity is incomplete, and resume when the next string is written.
      * @param input The string containing the entity (or a continuation of the entity).
      * @param offset The offset at which the entity begins. Should be 0 if this is not the first call.
@@ -120043,7 +120166,8 @@ class EntityDecoder {
             case EntityDecoderState.NumericHex: {
                 return this.stateNumericHex(input, offset);
             }
-            case EntityDecoderState.NamedEntity: {
+            default: {
+                // NamedEntity — the only remaining state.
                 return this.stateNamedEntity(input, offset);
             }
         }
@@ -120056,6 +120180,7 @@ class EntityDecoder {
      * @param offset The current offset.
      * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
      */
+    // eslint-disable-next-line unicorn/consistent-class-member-order
     stateNumericStart(input, offset) {
         if (offset >= input.length) {
             return -1;
@@ -120071,49 +120196,67 @@ class EntityDecoder {
     /**
      * Parses a hexadecimal numeric entity.
      *
-     * Equivalent to the `Hexademical character reference state` in the HTML spec.
+     * Equivalent to the `Hexademical character reference state` in the HTML
+     * spec. Digit parsing matches the hex loop in `parseNumericEntity`.
+     * The accumulated value is preserved for numeric validation callbacks.
      * @param input The string containing the entity (or a continuation of the entity).
      * @param offset The current offset.
      * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
      */
     stateNumericHex(input, offset) {
-        while (offset < input.length) {
+        const inputLength = input.length;
+        // Local accumulators; flushed before any exit (see stateNamedEntity).
+        let { result } = this;
+        let { consumed } = this;
+        while (offset < inputLength) {
             const char = input.charCodeAt(offset);
             if (isNumber(char) || isHexadecimalCharacter(char)) {
                 // Convert hex digit to value (0-15); 'a'/'A' -> 10.
                 const digit = char <= CharCodes.NINE
                     ? char - CharCodes.ZERO
                     : (char | TO_LOWER_BIT) - CharCodes.LOWER_A + 10;
-                this.result = this.result * 16 + digit;
-                this.consumed++;
-                offset++;
+                result = result * 16 + digit;
+                consumed += 1;
+                offset += 1;
             }
             else {
+                this.result = result;
+                this.consumed = consumed;
                 return this.emitNumericEntity(char, 3);
             }
         }
+        this.result = result;
+        this.consumed = consumed;
         return -1; // Incomplete entity
     }
     /**
      * Parses a decimal numeric entity.
      *
-     * Equivalent to the `Decimal character reference state` in the HTML spec.
+     * Equivalent to the `Decimal character reference state` in the HTML
+     * spec. Digit parsing matches the decimal loop in `parseNumericEntity`.
+     * The accumulated value is preserved for numeric validation callbacks.
      * @param input The string containing the entity (or a continuation of the entity).
      * @param offset The current offset.
      * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
      */
     stateNumericDecimal(input, offset) {
-        while (offset < input.length) {
-            const char = input.charCodeAt(offset);
-            if (isNumber(char)) {
-                this.result = this.result * 10 + (char - CharCodes.ZERO);
-                this.consumed++;
-                offset++;
+        const inputLength = input.length;
+        // Local accumulators; flushed before any exit (see stateNamedEntity).
+        let { result } = this;
+        let { consumed } = this;
+        while (offset < inputLength) {
+            const digit = input.charCodeAt(offset) - CharCodes.ZERO;
+            if (digit >>> 0 > 9) {
+                this.result = result;
+                this.consumed = consumed;
+                return this.emitNumericEntity(digit + CharCodes.ZERO, 2);
             }
-            else {
-                return this.emitNumericEntity(char, 2);
-            }
+            result = result * 10 + digit;
+            consumed += 1;
+            offset += 1;
         }
+        this.result = result;
+        this.consumed = consumed;
         return -1; // Incomplete entity
     }
     /**
@@ -120141,7 +120284,9 @@ class EntityDecoder {
         else if (this.decodeMode === DecodingMode.Strict) {
             return 0;
         }
-        this.emitCodePoint(replaceCodePoint(this.result), this.consumed);
+        this.emitCodePoint((this.decodeTree === xmlDecodeTree
+            ? decode_codepoint_replaceCodePointXML
+            : replaceCodePoint)(this.result), this.consumed);
         if (this.errors) {
             if (lastCp !== CharCodes.SEMI) {
                 this.errors.missingSemicolonAfterCharacterReference();
@@ -120149,6 +120294,29 @@ class EntityDecoder {
             this.errors.validateNumericCharacterReference(this.result);
         }
         return this.consumed;
+    }
+    /**
+     * Flush locally-tracked walk state back to the fields, then emit the
+     * recorded legacy match or reject (cold path — at most once per
+     * entity). Called after failed navigation (leaf node, branch miss, or
+     * compact-run mismatch). In attribute mode, reject if no legacy was
+     * recorded at the current node, if we descended past it, or if the
+     * pending input character is an invalid attribute terminator.
+     * @param consumed Locally-tracked consumed count.
+     * @param excess Locally-tracked excess count.
+     * @param char Pending input character (may be the mismatching char).
+     * @param valueLength Value length at the current trie node.
+     */
+    flushAndEmitLegacyOrReject(consumed, excess, char, valueLength) {
+        this.consumed = consumed;
+        this.excess = excess;
+        return this.result === 0 ||
+            (this.decodeMode === DecodingMode.Attribute &&
+                (valueLength === 0 ||
+                    excess > 1 ||
+                    isEntityInAttributeInvalidEnd(char)))
+            ? 0
+            : this.emitNotTerminatedNamedEntity();
     }
     /**
      * Parses a named entity.
@@ -120160,97 +120328,167 @@ class EntityDecoder {
      */
     stateNamedEntity(input, offset) {
         const { decodeTree } = this;
-        let current = decodeTree[this.treeIndex];
-        // The length is the number of bytes of the value, including the current byte.
-        let valueLength = (current & BinTrieFlags.VALUE_LENGTH) >> 14;
-        while (offset < input.length) {
-            // Handle compact runs (possibly inline): valueLength == 0 and SEMI_REQUIRED bit set.
-            if (valueLength === 0 && (current & BinTrieFlags.FLAG13) !== 0) {
-                const runLength = (current & BinTrieFlags.BRANCH_LENGTH) >> 7; /* 2..63 */
-                // If we are starting a run, check the first char.
-                if (this.runConsumed === 0) {
-                    const firstChar = current & BinTrieFlags.JUMP_TABLE;
-                    if (input.charCodeAt(offset) !== firstChar) {
-                        return this.result === 0
-                            ? 0
-                            : this.emitNotTerminatedNamedEntity();
+        const inputLength = input.length;
+        const isStrict = this.decodeMode === DecodingMode.Strict;
+        /*
+         * Local copies of the resumable walk state avoid per-character
+         * field writes. They are flushed back to the fields
+         * on every exit (chunk end, and before any emit helper that reads
+         * them). `this.result` is only written at the (rare) record points,
+         * so it stays a direct field write.
+         *
+         * Legacy-match recording happens in two idempotent places: at the
+         * loop top when sitting on a value node, and in the chunk-end
+         * epilogue (so `end()` sees matches that land exactly on a chunk
+         * boundary). Recording applies `consumed += excess - 1; excess = 1`,
+         * which is a no-op when repeated — the loop-top invariant is
+         * `excess` = unrecorded consumed characters + 1.
+         */
+        let { treeIndex } = this;
+        let { excess } = this;
+        let { consumed } = this;
+        let current = decodeTree[treeIndex];
+        while (offset < inputLength) {
+            /*
+             * Descend through value-less jump-table nodes (including the
+             * single-branch encoding) inline, mirroring `decodeWithTrie`:
+             * this avoids a `determineBranch` call per level for the
+             * dominant node shape — including the root on the first write.
+             */
+            while ((current &
+                (bin_trie_flags_BinTrieFlags.VALUE_LENGTH | bin_trie_flags_BinTrieFlags.FLAG13)) ===
+                0 &&
+                (current & bin_trie_flags_BinTrieFlags.JUMP_TABLE) !== 0) {
+                const char = input.charCodeAt(offset);
+                const jumpOffset = current & bin_trie_flags_BinTrieFlags.JUMP_TABLE;
+                const branchCount = (current & bin_trie_flags_BinTrieFlags.BRANCH_LENGTH) >> 7;
+                if (branchCount === 0) {
+                    // Single branch encoded inline in the jump offset bits.
+                    if (char !== jumpOffset) {
+                        return this.flushAndEmitLegacyOrReject(consumed, excess, char, 0);
                     }
-                    offset++;
-                    this.excess++;
-                    this.runConsumed++;
+                    treeIndex += 1;
                 }
-                // Check remaining characters in the run.
-                while (this.runConsumed < runLength) {
-                    if (offset >= input.length) {
+                else {
+                    const slot = char - jumpOffset;
+                    if (slot >>> 0 >= branchCount) {
+                        return this.flushAndEmitLegacyOrReject(consumed, excess, char, 0);
+                    }
+                    const stored = decodeTree[treeIndex + 1 + slot];
+                    if (stored === 0) {
+                        return this.flushAndEmitLegacyOrReject(consumed, excess, char, 0);
+                    }
+                    // End-relative: branch data ends at treeIndex+1+branchCount.
+                    treeIndex = (treeIndex + branchCount + stored) & 0xff_ff;
+                }
+                current = decodeTree[treeIndex];
+                offset += 1;
+                excess += 1;
+                /*
+                 * `charCodeAt` past the end returns NaN, which would alias
+                 * to slot 0 after `>>> 0` — bail out explicitly.
+                 */
+                // eslint-disable-next-line unicorn/no-break-in-nested-loop
+                if (offset >= inputLength)
+                    break;
+            }
+            if (offset >= inputLength)
+                break;
+            // Handle compact runs (resumable across chunks).
+            if ((current &
+                (bin_trie_flags_BinTrieFlags.VALUE_LENGTH | bin_trie_flags_BinTrieFlags.FLAG13)) ===
+                bin_trie_flags_BinTrieFlags.FLAG13) {
+                const runLength = (current & bin_trie_flags_BinTrieFlags.BRANCH_LENGTH) >> 7; /* 3..63 */
+                let { runConsumed } = this;
+                // If we are starting a run, check the first char.
+                if (runConsumed === 0) {
+                    const char = input.charCodeAt(offset);
+                    if (char !== (current & bin_trie_flags_BinTrieFlags.JUMP_TABLE)) {
+                        return this.flushAndEmitLegacyOrReject(consumed, excess, char, 0);
+                    }
+                    offset += 1;
+                    excess += 1;
+                    runConsumed = 1;
+                }
+                // Check remaining characters in the run (packed two per uint16 word).
+                while (runConsumed < runLength) {
+                    if (offset >= inputLength) {
+                        this.treeIndex = treeIndex;
+                        this.excess = excess;
+                        this.consumed = consumed;
+                        this.runConsumed = runConsumed;
                         return -1;
                     }
-                    const charIndexInPacked = this.runConsumed - 1;
-                    const packedWord = decodeTree[this.treeIndex + 1 + (charIndexInPacked >> 1)];
-                    const expectedChar = charIndexInPacked % 2 === 0
-                        ? packedWord & 0xff
-                        : (packedWord >> 8) & 0xff;
-                    if (input.charCodeAt(offset) !== expectedChar) {
+                    const charIndexInPacked = runConsumed - 1;
+                    const packedWord = decodeTree[treeIndex + 1 + (charIndexInPacked >> 1)];
+                    const expectedChar = (packedWord >> ((charIndexInPacked & 1) << 3)) & 0xff;
+                    const char = input.charCodeAt(offset);
+                    if (char !== expectedChar) {
                         this.runConsumed = 0;
-                        return this.result === 0
-                            ? 0
-                            : this.emitNotTerminatedNamedEntity();
+                        return this.flushAndEmitLegacyOrReject(consumed, excess, char, 0);
                     }
-                    offset++;
-                    this.excess++;
-                    this.runConsumed++;
+                    offset += 1;
+                    excess += 1;
+                    runConsumed += 1;
                 }
                 this.runConsumed = 0;
-                this.treeIndex += 1 + (runLength >> 1);
-                current = decodeTree[this.treeIndex];
-                valueLength = (current & BinTrieFlags.VALUE_LENGTH) >> 14;
+                treeIndex += 1 + (runLength >> 1);
+                current = decodeTree[treeIndex];
+                // Loop top handles the landed-on node (record/emit/branch).
+                continue;
             }
-            if (offset >= input.length)
-                break;
+            // Header plus out-of-line value words; 0 means no value.
+            const valueLength = current >>> 14;
             const char = input.charCodeAt(offset);
-            /*
-             * Implicit semicolon handling for nodes that require a semicolon but
-             * don't have an explicit ';' branch stored in the trie. If we have
-             * a value on the current node, it requires a semicolon, and the
-             * current input character is a semicolon, emit the entity using the
-             * current node (without descending further).
-             */
-            if (char === CharCodes.SEMI &&
-                valueLength !== 0 &&
-                (current & BinTrieFlags.FLAG13) !== 0) {
-                return this.emitNamedEntityData(this.treeIndex, valueLength, this.consumed + this.excess);
-            }
-            this.treeIndex = determineBranch(decodeTree, current, this.treeIndex + Math.max(1, valueLength), char);
-            if (this.treeIndex < 0) {
-                return this.result === 0 ||
-                    // If we are parsing an attribute
-                    (this.decodeMode === DecodingMode.Attribute &&
-                        // We shouldn't have consumed any characters after the entity,
-                        (valueLength === 0 ||
-                            // And there should be no invalid characters.
-                            isEntityInAttributeInvalidEnd(char)))
-                    ? 0
-                    : this.emitNotTerminatedNamedEntity();
-            }
-            current = decodeTree[this.treeIndex];
-            valueLength = (current & BinTrieFlags.VALUE_LENGTH) >> 14;
-            // If the branch is a value, store it and continue
             if (valueLength !== 0) {
-                // If the entity is terminated by a semicolon, we are done.
-                if (char === CharCodes.SEMI) {
-                    return this.emitNamedEntityData(this.treeIndex, valueLength, this.consumed + this.excess);
+                // Record a legacy match (FLAG13 clear = semicolon optional).
+                if (!isStrict && (current & bin_trie_flags_BinTrieFlags.FLAG13) === 0) {
+                    this.result = treeIndex;
+                    consumed += excess - 1;
+                    excess = 1;
                 }
-                // If we encounter a non-terminated (legacy) entity while parsing strictly, then ignore it.
-                if (this.decodeMode !== DecodingMode.Strict &&
-                    (current & BinTrieFlags.FLAG13) === 0) {
-                    this.result = this.treeIndex;
-                    this.consumed += this.excess;
-                    this.excess = 0;
+                /*
+                 * Implicit semicolon handling: emit immediately. Covers both
+                 * strict (FLAG13 set) and legacy entities — neither stores
+                 * an explicit `;` branch in the trie.
+                 */
+                if (char === CharCodes.SEMI) {
+                    return this.emitNamedEntityData(treeIndex, valueLength, consumed + excess);
+                }
+                /*
+                 * `valueLength === 1` packs the codepoint into the header
+                 * word's low 13 bits, where branch metadata also lives. Skip
+                 * the branch lookup on leaves so those value bits aren't
+                 * reinterpreted as branch offsets.
+                 */
+                if (valueLength === 1) {
+                    return this.flushAndEmitLegacyOrReject(consumed, excess, char, valueLength);
                 }
             }
-            // Increment offset & excess for next iteration
-            offset++;
-            this.excess++;
+            // Value-bearing or dictionary node: dispatch through determineBranch.
+            const next = determineBranch(decodeTree, current, treeIndex + (valueLength || 1), char);
+            if (next < 0) {
+                return this.flushAndEmitLegacyOrReject(consumed, excess, char, valueLength);
+            }
+            treeIndex = next;
+            current = decodeTree[treeIndex];
+            offset += 1;
+            excess += 1;
         }
+        /*
+         * Chunk exhausted. Record a legacy match we may be sitting on, so a
+         * subsequent `end()` emits it, then persist the walk state.
+         */
+        if (!isStrict &&
+            current >>> 14 !== 0 &&
+            (current & bin_trie_flags_BinTrieFlags.FLAG13) === 0) {
+            this.result = treeIndex;
+            consumed += excess - 1;
+            excess = 1;
+        }
+        this.treeIndex = treeIndex;
+        this.excess = excess;
+        this.consumed = consumed;
         return -1;
     }
     /**
@@ -120259,7 +120497,7 @@ class EntityDecoder {
      */
     emitNotTerminatedNamedEntity() {
         const { result, decodeTree } = this;
-        const valueLength = (decodeTree[result] & BinTrieFlags.VALUE_LENGTH) >> 14;
+        const valueLength = decodeTree[result] >>> 14;
         this.emitNamedEntityData(result, valueLength, this.consumed);
         this.errors?.missingSemicolonAfterCharacterReference();
         return this.consumed;
@@ -120267,18 +120505,17 @@ class EntityDecoder {
     /**
      * Emit a named entity.
      * @param result The index of the entity in the decode tree.
-     * @param valueLength The number of bytes in the entity.
+     * @param valueLength Encoded value length (header plus any value words).
      * @param consumed The number of characters consumed.
      * @returns The number of characters consumed.
      */
     emitNamedEntityData(result, valueLength, consumed) {
         const { decodeTree } = this;
         this.emitCodePoint(valueLength === 1
-            ? decodeTree[result] &
-                ~(BinTrieFlags.VALUE_LENGTH | BinTrieFlags.FLAG13)
+            ? decodeTree[result] & bin_trie_flags_BinTrieFlags.VALUE_MASK
             : decodeTree[result + 1], consumed);
         if (valueLength === 3) {
-            // For multi-byte values, we need to emit the second byte.
+            // Emit the second UTF-16 code unit.
             this.emitCodePoint(decodeTree[result + 2], consumed);
         }
         return consumed;
@@ -120310,94 +120547,435 @@ class EntityDecoder {
                 this.errors?.absenceOfDigitsInNumericCharacterReference(this.consumed);
                 return 0;
             }
-            case EntityDecoderState.EntityStart: {
-                // Return 0 if we have no entity.
+            default: {
+                // EntityStart or unknown — return 0.
                 return 0;
             }
         }
     }
 }
 /**
- * Creates a function that decodes entities in a string.
- * @param decodeTree The decode tree.
- * @returns A function that decodes entities in a string.
- */
-function getDecoder(decodeTree) {
-    let returnValue = "";
-    const decoder = new EntityDecoder(decodeTree, (data) => (returnValue += String.fromCodePoint(data)));
-    return function decodeWithTrie(input, decodeMode) {
-        let lastIndex = 0;
-        let offset = 0;
-        while ((offset = input.indexOf("&", offset)) >= 0) {
-            returnValue += input.slice(lastIndex, offset);
-            decoder.startEntity(decodeMode);
-            const length = decoder.write(input, 
-            // Skip the "&"
-            offset + 1);
-            if (length < 0) {
-                lastIndex = offset + decoder.end();
-                break;
-            }
-            lastIndex = offset + length;
-            // If `length` is 0, skip the current `&` and continue.
-            offset = length === 0 ? lastIndex + 1 : lastIndex;
-        }
-        const result = returnValue + input.slice(lastIndex);
-        // Make sure we don't keep a reference to the final string.
-        returnValue = "";
-        return result;
-    };
-}
-/**
  * Determines the branch of the current node that is taken given the current
  * character. This function is used to traverse the trie.
+ *
+ * See `BinTrieFlags` for the branch-data layouts handled here.
  * @param decodeTree The trie.
- * @param current The current node.
- * @param nodeIndex Index immediately after the current node header.
+ * @param current The current node's header word.
+ * @param nodeIndex Index of the node's first branch-data word (the header
+ *   plus any value words have been skipped by the caller).
  * @param char The current character.
  * @returns The index of the next node, or -1 if no branch is taken.
  */
 function determineBranch(decodeTree, current, nodeIndex, char) {
-    const branchCount = (current & BinTrieFlags.BRANCH_LENGTH) >> 7;
-    const jumpOffset = current & BinTrieFlags.JUMP_TABLE;
-    // Case 1: Single branch encoded in jump offset
-    if (branchCount === 0) {
-        return jumpOffset !== 0 && char === jumpOffset ? nodeIndex : -1;
-    }
-    // Case 2: Multiple branches encoded in jump table
+    const branchCount = (current & bin_trie_flags_BinTrieFlags.BRANCH_LENGTH) >> 7;
+    const jumpOffset = current & bin_trie_flags_BinTrieFlags.JUMP_TABLE;
+    // Case 1: Single branch or jump table (jumpOffset encodes the first/only char code).
     if (jumpOffset) {
-        const value = char - jumpOffset;
-        return value < 0 || value >= branchCount
+        if (branchCount === 0) {
+            // Single branch encoded inline in the jump offset bits.
+            return char === jumpOffset ? nodeIndex : -1;
+        }
+        /*
+         * Jump table: branchCount consecutive slots starting at jumpOffset.
+         * Unsigned comparison handles both < 0 and >= branchCount in one check.
+         */
+        const slot = char - jumpOffset;
+        if (slot >>> 0 >= branchCount)
+            return -1;
+        const stored = decodeTree[nodeIndex + slot];
+        /*
+         * 0 = empty slot (no branch); otherwise the child's offset from the
+         * end of the branch array, +1 (end-relative pointers compress
+         * better). `& 0xff_ff` mirrors the encoder's uint16 wrap for
+         * backreferences to already-encoded nodes.
+         */
+        return stored === 0
             ? -1
-            : decodeTree[nodeIndex + value] - 1;
+            : (nodeIndex + branchCount + stored - 1) & 0xff_ff;
     }
-    // Case 3: Multiple branches encoded in packed dictionary (two keys per uint16)
-    const packedKeySlots = (branchCount + 1) >> 1;
     /*
-     * Treat packed keys as a virtual sorted array of length `branchCount`.
-     * Key(i) = low byte for even i, high byte for odd i in slot i>>1.
+     * Case 2: Packed dictionary. Linear scan — over 90% of dict nodes have
+     * <= 4 branches in the HTML trie, where the constant-factor savings
+     * dominate over binary search's asymptotic edge.
      */
-    let lo = 0;
-    let hi = branchCount - 1;
-    while (lo <= hi) {
-        const mid = (lo + hi) >>> 1;
-        const slot = mid >> 1;
-        const packed = decodeTree[nodeIndex + slot];
-        const midKey = (packed >> ((mid & 1) * 8)) & 0xff;
-        if (midKey < char) {
-            lo = mid + 1;
+    if (branchCount === 0)
+        return -1;
+    const packedKeySlots = (branchCount + 1) >> 1;
+    const branchEnd = nodeIndex + packedKeySlots + branchCount;
+    for (let index = 0; index < branchCount; index++) {
+        const packed = decodeTree[nodeIndex + (index >> 1)];
+        const key = (packed >> ((index & 1) << 3)) & 0xff;
+        if (key === char) {
+            const pointerIndex = nodeIndex + packedKeySlots + index;
+            // Pointers are relative to the end of the branch data.
+            return (branchEnd + decodeTree[pointerIndex]) & 0xff_ff;
         }
-        else if (midKey > char) {
-            hi = mid - 1;
-        }
-        else {
-            return decodeTree[nodeIndex + packedKeySlots + mid];
-        }
+        // Keys are sorted; if we've passed `char`, no match is possible.
+        if (key > char)
+            return -1;
     }
     return -1;
 }
-const htmlDecoder = /* #__PURE__ */ (/* unused pure expression or super */ null && (getDecoder(htmlDecodeTree)));
-const xmlDecoder = /* #__PURE__ */ (/* unused pure expression or super */ null && (getDecoder(xmlDecodeTree)));
+/**
+ * Read the decoded value from a trie node.
+ * @param decodeTree The trie.
+ * @param nodeIndex The index of the node.
+ * @param valueLength The length of the value (1, 2, or 3).
+ * @returns The decoded string.
+ */
+function readTrieValue(decodeTree, nodeIndex, valueLength) {
+    if (valueLength === 1) {
+        return String.fromCharCode(decodeTree[nodeIndex] & BinTrieFlags.VALUE_MASK);
+    }
+    if (valueLength === 2) {
+        return String.fromCharCode(decodeTree[nodeIndex + 1]);
+    }
+    return String.fromCharCode(decodeTree[nodeIndex + 1], decodeTree[nodeIndex + 2]);
+}
+/**
+ * Parse a numeric entity (`&#DDD;` or `&#xHHH;`).
+ *
+ * Encodes the result as `(consumed << CONSUMED_SHIFT) | codepoint` (see
+ * the packing comment at the top of the file; overlong entities spill
+ * their length into `longNumericConsumed`). Returns 0 when no digits were
+ * found.
+ *
+ * This is the sync counterpart of the streaming
+ * `EntityDecoder#stateNumericDecimal` / `#stateNumericHex`. Digit parsing
+ * matches those methods; only this packed result needs a value clamp.
+ * @param input       The input string.
+ * @param numberStart Index of the `#` character.
+ * @param inputLength Cached `input.length`.
+ */
+function parseNumericEntity(input, numberStart, inputLength) {
+    let offset = numberStart + 1; // Skip "#"
+    let cp = 0;
+    let digitStart = offset;
+    /*
+     * Separate decimal and hexadecimal loops: each multiplies by a constant
+     * and runs a single digit test, instead of a per-character base check.
+     */
+    if (offset < inputLength &&
+        (input.charCodeAt(offset) | TO_LOWER_BIT) === CharCodes.LOWER_X) {
+        offset += 1;
+        digitStart = offset;
+        while (offset < inputLength) {
+            const char = input.charCodeAt(offset);
+            if (isNumber(char)) {
+                cp = cp * 16 + (char - CharCodes.ZERO);
+            }
+            else if (isHexadecimalCharacter(char)) {
+                cp = cp * 16 + ((char | TO_LOWER_BIT) - CharCodes.LOWER_A + 10);
+            }
+            else {
+                break;
+            }
+            offset += 1;
+        }
+    }
+    else {
+        while (offset < inputLength) {
+            const digit = input.charCodeAt(offset) - CharCodes.ZERO;
+            if (digit >>> 0 > 9)
+                break;
+            cp = cp * 10 + digit;
+            offset += 1;
+        }
+    }
+    if (offset === digitStart)
+        return 0;
+    // Include the semicolon in consumed when present.
+    if (offset < inputLength && input.charCodeAt(offset) === CharCodes.SEMI) {
+        offset += 1;
+    }
+    /*
+     * Clamp out-of-range values to 0x110000 so they fit the 21-bit field
+     * and decode to U+FFFD. Lengths at or above CONSUMED_OVERFLOW use the
+     * side channel described with the packing constants.
+     */
+    if (cp > 0x10_ff_ff)
+        cp = 0x11_00_00;
+    let consumed = offset - numberStart;
+    if (consumed >= CONSUMED_OVERFLOW) {
+        // eslint-disable-next-line unicorn/no-top-level-assignment-in-function -- deliberate side channel, see `longNumericConsumed`
+        longNumericConsumed = consumed;
+        consumed = CONSUMED_OVERFLOW;
+    }
+    return (consumed << CONSUMED_SHIFT) | cp;
+}
+/**
+ * Decode all entities in `input` using the HTML trie.
+ *
+ * Hard-wired to `htmlDecodeTree`: the inline root navigation below assumes
+ * the HTML root's jump-table shape, so this must not be generalized to
+ * other tries (the XML trie's dictionary root would silently match no
+ * entities — `decodeXML` has its own hand-coded fast path instead).
+ * @param input      The string to decode.
+ * @param isStrict Only match semicolon-terminated entities.
+ * @param isAttribute Whether to apply attribute-specific parsing rules (disallowing certain non-semicolon terminators).
+ * @returns The decoded string.
+ */
+function decodeWithTrie(input, isStrict, isAttribute) {
+    const decodeTree = htmlDecodeTree;
+    // Fast path: no entities at all — return input without any allocation.
+    let offset = input.indexOf("&");
+    if (offset < 0)
+        return input;
+    const inputLength = input.length;
+    /*
+     * `chunkStart` marks the start of the next pending slice. Rejected
+     * entities don't advance it, so consecutive rejections are stitched
+     * into a single `slice` once a real match (or end of input) is hit.
+     */
+    let chunkStart = 0;
+    let result = "";
+    /*
+     * Root navigation fields, hoisted out of the per-entity loop. The HTML
+     * root is a multi-branch jump-table covering [A-Za-z]; see the inline
+     * first-iteration comment below.
+     */
+    const root = decodeTree[0];
+    const rootJumpOffset = root & BinTrieFlags.JUMP_TABLE;
+    const rootBranchCount = (root & BinTrieFlags.BRANCH_LENGTH) >> 7;
+    do {
+        const entityStart = offset + 1;
+        // Quick check: entity names must start with [A-Za-z], numeric with #.
+        const firstChar = input.charCodeAt(entityStart);
+        let consumed;
+        let value;
+        if (firstChar === CharCodes.NUM) {
+            const packed = parseNumericEntity(input, entityStart, inputLength);
+            consumed = unpackConsumed(packed);
+            // In strict mode, require semicolon termination.
+            if (isStrict &&
+                consumed > 0 &&
+                input.charCodeAt(entityStart + consumed - 1) !== CharCodes.SEMI) {
+                consumed = 0;
+            }
+            value =
+                consumed === 0
+                    ? ""
+                    : codePointToString(packed & CODE_POINT_MASK);
+        }
+        else if (isAlpha(firstChar)) {
+            consumed = 0;
+            value = "";
+            /*
+             * The generator guarantees a jump-table root. Consume the first
+             * character directly, then walk from its child.
+             */
+            const rootSlotIndex = firstChar - rootJumpOffset;
+            let nodeIndex;
+            if (rootSlotIndex >>> 0 < rootBranchCount) {
+                const stored = decodeTree[1 + rootSlotIndex];
+                nodeIndex =
+                    stored === 0 ? -1 : (rootBranchCount + stored) & 0xff_ff;
+            }
+            else {
+                nodeIndex = -1;
+            }
+            /*
+             * Best legacy (no-semicolon) match so far, as trie coordinates.
+             * Deferring `readTrieValue` to the end avoids allocating a
+             * string for matches that longer matches supersede.
+             */
+            let bestNodeIndex = 0;
+            let bestValueLength = 0;
+            let current = nodeIndex < 0 ? 0 : decodeTree[nodeIndex];
+            let index = entityStart + 1;
+            /*
+             * Walk the trie from the root child. The `trie` label lets the
+             * inner descent and compact-run loops abandon the entity (and
+             * fall through to the legacy/reject handling) directly.
+             */
+            trie: while (index < inputLength) {
+                /*
+                 * Inline value-less jump tables and single branches. A miss
+                 * falls through to the recorded legacy match or rejection.
+                 */
+                while (
+                // Value-less, non-run node with a nonzero jump offset.
+                (current &
+                    (BinTrieFlags.VALUE_LENGTH | BinTrieFlags.FLAG13)) ===
+                    0 &&
+                    (current & BinTrieFlags.JUMP_TABLE) !== 0) {
+                    const jumpOffset = current & BinTrieFlags.JUMP_TABLE;
+                    const branchCount = (current & BinTrieFlags.BRANCH_LENGTH) >> 7;
+                    if (branchCount === 0) {
+                        // Single branch encoded inline in the jump offset bits.
+                        if (input.charCodeAt(index) !== jumpOffset)
+                            break trie;
+                        nodeIndex += 1;
+                    }
+                    else {
+                        const slot = input.charCodeAt(index) - jumpOffset;
+                        if (slot >>> 0 >= branchCount)
+                            break trie;
+                        const stored = decodeTree[nodeIndex + 1 + slot];
+                        if (stored === 0)
+                            break trie;
+                        // End-relative: branch data ends at nodeIndex+1+branchCount.
+                        nodeIndex =
+                            (nodeIndex + branchCount + stored) & 0xff_ff;
+                    }
+                    current = decodeTree[nodeIndex];
+                    index += 1;
+                    /*
+                     * `charCodeAt` past the end returns NaN, which would
+                     * alias to slot 0 after `>>> 0` — bail out explicitly.
+                     */
+                    if (index >= inputLength)
+                        break trie;
+                }
+                // FLAG13 without a value marks a compact run.
+                if ((current &
+                    (BinTrieFlags.VALUE_LENGTH | BinTrieFlags.FLAG13)) ===
+                    BinTrieFlags.FLAG13) {
+                    const runLength = (current & BinTrieFlags.BRANCH_LENGTH) >> 7;
+                    // Check first char (stored in JUMP_TABLE bits).
+                    if (input.charCodeAt(index) !==
+                        (current & BinTrieFlags.JUMP_TABLE)) {
+                        // eslint-disable-next-line unicorn/no-break-in-nested-loop
+                        break;
+                    }
+                    index += 1;
+                    // Check remaining characters (packed two per uint16 word).
+                    const remaining = runLength - 1;
+                    let wordIndex = nodeIndex + 1;
+                    let charIndexInPacked = 0;
+                    /*
+                     * Process pairs: read one packed word, compare low byte then high byte.
+                     * No explicit bounds check needed — charCodeAt returns NaN for OOB,
+                     * which never equals an integer, so the mismatch break fires naturally.
+                     */
+                    for (; charIndexInPacked + 1 < remaining; charIndexInPacked += 2) {
+                        const packed = decodeTree[wordIndex];
+                        if (input.charCodeAt(index) !== (packed & 0xff))
+                            break trie;
+                        index += 1;
+                        if (input.charCodeAt(index) !== ((packed >> 8) & 0xff))
+                            break trie;
+                        index += 1;
+                        wordIndex += 1;
+                    }
+                    // Handle odd trailing char.
+                    if (charIndexInPacked < remaining) {
+                        if (input.charCodeAt(index) !==
+                            (decodeTree[wordIndex] & 0xff))
+                            // eslint-disable-next-line unicorn/no-break-in-nested-loop
+                            break;
+                        index += 1;
+                    }
+                    nodeIndex += 1 + (runLength >> 1);
+                    current = decodeTree[nodeIndex];
+                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
+                    continue;
+                }
+                // Header plus out-of-line value words; 0 means no value.
+                const valueLength = current >>> 14;
+                const char = input.charCodeAt(index);
+                /*
+                 * Check current node for a value before navigating.
+                 * This handles both: (a) values reached via compact runs on the
+                 * previous iteration, and (b) values at regular branch targets.
+                 */
+                if (valueLength !== 0) {
+                    // If char is `;`, emit immediately.
+                    if (char === CharCodes.SEMI) {
+                        consumed = index - entityStart + 1;
+                        // Inline leaves carry the value in the low 13 bits.
+                        value =
+                            valueLength === 1
+                                ? String.fromCharCode(current & BinTrieFlags.VALUE_MASK)
+                                : readTrieValue(decodeTree, nodeIndex, valueLength);
+                        // eslint-disable-next-line unicorn/no-break-in-nested-loop
+                        break;
+                    }
+                    // Record non-terminated (legacy) match (FLAG13 clear = semicolon optional).
+                    if (!isStrict && (current & BinTrieFlags.FLAG13) === 0) {
+                        consumed = index - entityStart;
+                        bestNodeIndex = nodeIndex;
+                        bestValueLength = valueLength;
+                    }
+                    /*
+                     * A valueLength of 1 means the value is packed inline in the header
+                     * word — these are always leaf nodes with no branches, so we can
+                     * stop walking the trie.
+                     */
+                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
+                    if (valueLength === 1)
+                        break;
+                }
+                // Navigate to the next node (valueLength || 1: skip past value words, minimum 1 for header).
+                const next = determineBranch(decodeTree, current, nodeIndex + (valueLength || 1), char);
+                // eslint-disable-next-line unicorn/no-break-in-nested-loop
+                if (next < 0)
+                    break;
+                nodeIndex = next;
+                current = decodeTree[nodeIndex];
+                index += 1;
+            }
+            /*
+             * Post-loop: if the semicolon path didn't set value,
+             * check for a final legacy match. The last navigation may
+             * have landed on a legacy node whose value hasn't been
+             * recorded yet (loop exited before the top-of-loop check
+             * could run).
+             */
+            if (value === "") {
+                const finalVL = current >>> 14;
+                if (finalVL !== 0 &&
+                    !isStrict &&
+                    (current & BinTrieFlags.FLAG13) === 0) {
+                    consumed = index - entityStart;
+                    bestNodeIndex = nodeIndex;
+                    bestValueLength = finalVL;
+                }
+                if (consumed > 0) {
+                    value = readTrieValue(decodeTree, bestNodeIndex, bestValueLength);
+                }
+            }
+        }
+        else {
+            consumed = 0;
+            value = "";
+        }
+        /*
+         * The attribute end-char rule (HTML spec §13.2.5.73) only applies to
+         * unterminated *named* references.  Semicolon-terminated entities and
+         * numeric entities are always accepted, matching EntityDecoder behavior.
+         *
+         * When `attribute` is false (the common case), short-circuit skips all
+         * the unterminated-named checks entirely.
+         */
+        if (consumed === 0 ||
+            (isAttribute &&
+                firstChar !== CharCodes.NUM &&
+                input.charCodeAt(entityStart + consumed - 1) !==
+                    CharCodes.SEMI &&
+                entityStart + consumed < inputLength &&
+                isEntityInAttributeInvalidEnd(input.charCodeAt(entityStart + consumed)))) {
+            // Rejected: leave `&` in the pending chunk, scan past it.
+            offset = entityStart;
+        }
+        else {
+            if (chunkStart < offset) {
+                result += input.slice(chunkStart, offset);
+            }
+            result += value;
+            offset = chunkStart = entityStart + consumed;
+        }
+        /*
+         * Adjacent entities (`&x;&y;`) are common in entity-dense input;
+         * checking the single character at `offset` first skips the
+         * `indexOf` call (and its per-call overhead) for that case.
+         */
+        if (input.charCodeAt(offset) !== CharCodes.AMP) {
+            offset = input.indexOf("&", offset);
+        }
+    } while (offset >= 0);
+    return result + input.slice(chunkStart);
+}
 /**
  * Decodes an HTML string.
  * @param htmlString The string to decode.
@@ -120405,7 +120983,7 @@ const xmlDecoder = /* #__PURE__ */ (/* unused pure expression or super */ null &
  * @returns The decoded string.
  */
 function decodeHTML(htmlString, mode = DecodingMode.Legacy) {
-    return htmlDecoder(htmlString, mode);
+    return decodeWithTrie(htmlString, mode === DecodingMode.Strict, mode === DecodingMode.Attribute);
 }
 /**
  * Decodes an HTML string in an attribute.
@@ -120413,7 +120991,7 @@ function decodeHTML(htmlString, mode = DecodingMode.Legacy) {
  * @returns The decoded string.
  */
 function decodeHTMLAttribute(htmlAttribute) {
-    return htmlDecoder(htmlAttribute, DecodingMode.Attribute);
+    return decodeWithTrie(htmlAttribute, false, true);
 }
 /**
  * Decodes an HTML string, requiring all entities to be terminated by a semicolon.
@@ -120421,52 +120999,318 @@ function decodeHTMLAttribute(htmlAttribute) {
  * @returns The decoded string.
  */
 function decodeHTMLStrict(htmlString) {
-    return htmlDecoder(htmlString, DecodingMode.Strict);
+    return decodeWithTrie(htmlString, true, false);
 }
 /**
  * Decodes an XML string, requiring all entities to be terminated by a semicolon.
+ *
+ * Uses a hand-coded fast path for the 5 XML named entities (amp, lt, gt,
+ * quot, apos) plus numeric entities, bypassing the trie entirely.
  * @param xmlString The string to decode.
  * @returns The decoded string.
  */
 function decodeXML(xmlString) {
-    return xmlDecoder(xmlString, DecodingMode.Strict);
+    let offset = xmlString.indexOf("&");
+    if (offset < 0)
+        return xmlString;
+    let lastIndex = 0;
+    let result = "";
+    do {
+        const start = offset + 1;
+        let consumed = 0;
+        let value = "";
+        const c1 = xmlString.charCodeAt(start);
+        if (c1 === CharCodes.NUM) {
+            const packed = parseNumericEntity(xmlString, start, xmlString.length);
+            consumed = unpackConsumed(packed);
+            // XML is always strict — require semicolon.
+            if (consumed === 0 ||
+                xmlString.charCodeAt(start + consumed - 1) !== CharCodes.SEMI) {
+                consumed = 0;
+            }
+            else {
+                const codePoint = packed & CODE_POINT_MASK;
+                // Nonzero BMP values below the surrogate range need no replacement.
+                value =
+                    (codePoint - 1) >>> 0 < 0xd7_ff
+                        ? String.fromCharCode(codePoint)
+                        : String.fromCodePoint(replaceCodePointXML(codePoint));
+            }
+        }
+        else {
+            /* eslint-disable unicorn/no-break-in-nested-loop -- Keep XML name dispatch inline with the decode loop. */
+            switch (c1) {
+                // &lt; / &gt;
+                case 0x6c:
+                case 0x67: {
+                    if (xmlString.charCodeAt(start + 1) === 0x74 &&
+                        xmlString.charCodeAt(start + 2) === CharCodes.SEMI) {
+                        consumed = 3;
+                        value = c1 === 0x6c ? "<" : ">";
+                    }
+                    break;
+                }
+                // &amp; / &apos;
+                case 0x61: {
+                    const c2 = xmlString.charCodeAt(start + 1);
+                    if (c2 === 0x6d &&
+                        xmlString.charCodeAt(start + 2) === 0x70 &&
+                        xmlString.charCodeAt(start + 3) === CharCodes.SEMI) {
+                        consumed = 4;
+                        value = "&";
+                    }
+                    else if (c2 === 0x70 &&
+                        xmlString.charCodeAt(start + 2) === 0x6f &&
+                        xmlString.charCodeAt(start + 3) === 0x73 &&
+                        xmlString.charCodeAt(start + 4) === CharCodes.SEMI) {
+                        consumed = 5;
+                        value = "'";
+                    }
+                    break;
+                }
+                // &quot;
+                case 0x71: {
+                    if (xmlString.charCodeAt(start + 1) === 0x75 &&
+                        xmlString.charCodeAt(start + 2) === 0x6f &&
+                        xmlString.charCodeAt(start + 3) === 0x74 &&
+                        xmlString.charCodeAt(start + 4) === CharCodes.SEMI) {
+                        consumed = 5;
+                        value = '"';
+                    }
+                    break;
+                }
+            }
+            /* eslint-enable unicorn/no-break-in-nested-loop */
+        }
+        if (consumed > 0) {
+            if (lastIndex < offset)
+                result += xmlString.slice(lastIndex, offset);
+            result += value;
+            offset = lastIndex = start + consumed;
+        }
+        else {
+            offset = start;
+        }
+        /*
+         * Adjacent entities (`&x;&y;`) are common in entity-dense input;
+         * checking the single character at `lastIndex` first skips the
+         * `indexOf` call (and its per-call overhead) for that case.
+         */
+        offset =
+            xmlString.charCodeAt(offset) === CharCodes.AMP
+                ? offset
+                : xmlString.indexOf("&", offset);
+    } while (offset >= 0);
+    return result + xmlString.slice(lastIndex);
 }
 
 // Re-export for use by eg. htmlparser2
 
 
 //# sourceMappingURL=decode.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/entities/dist/internal/decode-shared.js
-/**
- * Shared base64 decode helper for generated decode data.
- * Assumes global atob is available.
- * @param input Input string to encode or decode.
+;// CONCATENATED MODULE: ./node_modules/entities/dist/internal/decode-shared.js
+/*
+ * Inverse of the encoder's SAFE alphabet (0x21..0x7E minus 0x22, 0x24, 0x5C),
+ * precomputed once at module load. Entries for excluded chars stay 0 but
+ * are never read.
  */
-function decodeBase64(input) {
-    const binary = atob(input);
-    const evenLength = binary.length & ~1; // Round down to even length
-    const out = new Uint16Array(evenLength / 2);
-    for (let index = 0, outIndex = 0; index < evenLength; index += 2) {
-        const lo = binary.charCodeAt(index);
-        const hi = binary.charCodeAt(index + 1);
-        out[outIndex++] = lo | (hi << 8);
+const BASE91_INVERSE = /* #__PURE__ */ (() => {
+    const table = new Uint8Array(127);
+    let code = 0;
+    for (let char = 0x21; char <= 0x7e; char++) {
+        if (char !== 0x22 && char !== 0x24 && char !== 0x5c) {
+            table[char] = code++;
+        }
+    }
+    return table;
+})();
+/**
+ * Decode a dictionary-encoded trie string back into its Uint16Array.
+ *
+ * Stream layout (consumed in this order):
+ *   1. dict1 atoms — `dict1AtomCount` uint16 values, delta+RLE encoded.
+ *   2. dict2 atoms — `atomCount - dict1AtomCount` values, delta+RLE.
+ *   3. dict2 ngrams — `ngramCount - (dictSize - dict1AtomCount)` entries,
+ *      each a pair of slot codes that resolve to earlier slots.
+ *   4. dict1 ngrams — `dictSize - dict1AtomCount` entries, same shape.
+ *   5. data — slot codes, each expanding to one or more uint16 values.
+ *
+ * Codes use a 91-char base (printable ASCII minus `"`, `$`, `\`):
+ *   - char1 < dictSize  → 1-char code, slot = char1
+ *   - char1 ≥ dictSize  → 2-char code, slot = dictSize + (char1 - dictSize)*91 + char2
+ *
+ * Slot index → token kind:
+ *   [0, A)                  dict1 atoms     (1-char codes)
+ *   [A, dictSize)           dict1 ngrams    (1-char codes)
+ *   [dictSize, dictSize+D)  dict2 atoms     (2-char codes)
+ *   [dictSize+D, end)       dict2 ngrams    (2-char codes)
+ *
+ * Both atom dicts decode before any ngram, and dict2 ngrams decode before
+ * dict1 ngrams. So every ngram entry references slots whose contents are
+ * already filled — no forward references to handle.
+ *
+ * This runs on library import. Flat typed arrays store each slot as either
+ * a plain value (`single`, covering every atom) or a range in a shared
+ * `pool` (ngrams).
+ * @param input Packed trie string.
+ * @param resultLength Expected number of uint16 values in the output.
+ * @param atomCount Total number of distinct uint16 values in the trie.
+ * @param dict1AtomCount Atoms in the 1-char range (`A` above).
+ * @param ngramCount Total number of ngram entries (dict1 + dict2).
+ * @param dictSize Number of 1-char code slots; the rest of `BASE - dictSize`
+ *   first-byte values are 2-char codes.
+ */
+function decodeTrieDict(input, resultLength, atomCount, dict1AtomCount, ngramCount, dictSize) {
+    const base = 91;
+    const inputLength = input.length;
+    // For 2-char codes, slot = char1 * base - twoCharBias + char2.
+    const twoCharBias = dictSize * (base - 1);
+    let pos = 0;
+    /** Read one slot code at `pos` and return its slot index, advancing pos. */
+    const readSlotCode = () => {
+        const c1 = BASE91_INVERSE[input.charCodeAt(pos++)];
+        return c1 < dictSize
+            ? c1
+            : c1 * base - twoCharBias + BASE91_INVERSE[input.charCodeAt(pos++)];
+    };
+    const dict2AtomCount = atomCount - dict1AtomCount;
+    const slotCount = atomCount + ngramCount;
+    /*
+     * Per-slot contents: atoms (always a single value) live directly in
+     * `single`; ngram slots hold -1 there and expand to
+     * `pool[start[slot] .. start[slot] + length[slot])`.
+     */
+    const single = new Int32Array(slotCount);
+    single.fill(-1, dict1AtomCount, dictSize);
+    single.fill(-1, dictSize + dict2AtomCount, slotCount);
+    const start = new Int32Array(slotCount);
+    const length = new Int32Array(slotCount);
+    /**
+     * Decode `count` ascending uint16 values from a delta+RLE stream into
+     * `single[off..off+count)`.
+     *
+     *   code < 89   → delta = code
+     *   code == 89  → run-length: next char encodes runLength-2; emit `runLength` consecutive +1 values
+     *   code == 90, next < 90  → escape: delta = 89 + next * BASE + after-next
+     *   code == 90, next == 90 → double-escape: extra char for very large deltas
+     * @param count
+     * @param off
+     */
+    function decodeDelta(count, off) {
+        let previous = 0;
+        let slot = off;
+        const end = off + count;
+        while (slot < end) {
+            const code = BASE91_INVERSE[input.charCodeAt(pos++)];
+            if (code < 89) {
+                previous += code;
+                single[slot++] = previous;
+            }
+            else if (code === 89) {
+                let runLength = BASE91_INVERSE[input.charCodeAt(pos++)] + 2;
+                while (runLength--)
+                    single[slot++] = ++previous;
+            }
+            else {
+                const next = BASE91_INVERSE[input.charCodeAt(pos++)];
+                previous +=
+                    89 +
+                        // eslint-disable-next-line unicorn/prefer-minimal-ternary -- branches read a different number of side-effecting input bytes
+                        (next < 90
+                            ? next * base + BASE91_INVERSE[input.charCodeAt(pos++)]
+                            : BASE91_INVERSE[input.charCodeAt(pos++)] * 8281 +
+                                BASE91_INVERSE[input.charCodeAt(pos++)] * base +
+                                BASE91_INVERSE[input.charCodeAt(pos++)]);
+                single[slot++] = previous;
+            }
+        }
+    }
+    // Streams 1 & 2: atoms decoded into their slot ranges.
+    decodeDelta(dict1AtomCount, 0);
+    decodeDelta(dict2AtomCount, dictSize);
+    /*
+     * Streams 3 & 4 are read in two passes: first collect every ngram's two
+     * references and derive its expanded length (each ref resolves to an earlier
+     * slot, so lengths are already known), which sizes the shared pool.
+     * Pool ranges are handed out in decode order, so the second pass fills
+     * the pool contiguously with a single write cursor.
+     */
+    const references = new Int32Array(ngramCount * 2);
+    let poolSize = 0;
+    let ngramIndex = 0;
+    /**
+     * Read `count` ngram entries (each = 2 slot-code references) for the slots
+     * starting at `startSlot`, recording references and assigning pool ranges.
+     * @param count
+     * @param startSlot
+     */
+    function readNgramReferences(count, startSlot) {
+        for (let index = 0; index < count; index++) {
+            const slot = startSlot + index;
+            const a = readSlotCode();
+            const b = readSlotCode();
+            references[ngramIndex * 2] = a;
+            references[ngramIndex * 2 + 1] = b;
+            ngramIndex += 1;
+            start[slot] = poolSize;
+            const entryLength = (single[a] < 0 ? length[a] : 1) +
+                (single[b] < 0 ? length[b] : 1);
+            length[slot] = entryLength;
+            poolSize += entryLength;
+        }
+    }
+    readNgramReferences(ngramCount - dictSize + dict1AtomCount, dictSize + dict2AtomCount);
+    readNgramReferences(dictSize - dict1AtomCount, dict1AtomCount);
+    // Second pass: concatenate each ngram's two halves into the pool.
+    const pool = new Uint16Array(poolSize);
+    let write = 0;
+    for (let index = 0; index < ngramIndex; index++) {
+        for (let half = 0; half < 2; half++) {
+            const source = references[index * 2 + half];
+            const value = single[source];
+            if (value < 0) {
+                let read = start[source];
+                const readEnd = read + length[source];
+                while (read < readEnd)
+                    pool[write++] = pool[read++];
+            }
+            else {
+                pool[write++] = value;
+            }
+        }
+    }
+    // Stream 5: data. Each code expands to its slot's stored values.
+    const out = new Uint16Array(resultLength);
+    let outIndex = 0;
+    while (pos < inputLength) {
+        let slot = BASE91_INVERSE[input.charCodeAt(pos++)];
+        if (slot >= dictSize) {
+            slot =
+                slot * base -
+                    twoCharBias +
+                    BASE91_INVERSE[input.charCodeAt(pos++)];
+        }
+        const value = single[slot];
+        if (value < 0) {
+            let read = start[slot];
+            const readEnd = read + length[slot];
+            while (read < readEnd)
+                out[outIndex++] = pool[read++];
+        }
+        else {
+            out[outIndex++] = value;
+        }
     }
     return out;
 }
 //# sourceMappingURL=decode-shared.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/entities/dist/generated/decode-data-xml.js
-// Generated using scripts/write-decode-map.ts
-
-/** Packed XML decode trie data. */
-const decode_data_xml_xmlDecodeTree = /* #__PURE__ */ decodeBase64("AAJhZ2xxBwARABMAFQBtAg0AAAAAAA8AcAAmYG8AcwAnYHQAPmB0ADxg9SFvdCJg");
-//# sourceMappingURL=decode-data-xml.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/entities/dist/generated/decode-data-html.js
+;// CONCATENATED MODULE: ./node_modules/entities/dist/generated/decode-data-html.js
 // Generated using scripts/write-decode-map.ts
 
 /** Packed HTML decode trie data. */
-const decode_data_html_htmlDecodeTree = /* #__PURE__ */ decodeBase64("QR08ALkAAgH6AYsDNQR2BO0EPgXZBQEGLAbdBxMISQrvCmQLfQurDKQNLw4fD4YPpA+6D/IPAAAAAAAAAAAAAAAAKhBMEY8TmxUWF2EYLBkxGuAa3RsJHDscWR8YIC8jSCSIJcMl6ie3Ku8rEC0CLjoupS7kLgAIRU1hYmNmZ2xtbm9wcnN0dVQAWgBeAGUAaQBzAHcAfgCBAIQAhwCSAJoAoACsALMAbABpAGcAO4DGAMZAUAA7gCYAJkBjAHUAdABlADuAwQDBQHIiZXZlAAJhAAFpeW0AcgByAGMAO4DCAMJAEGRyAADgNdgE3XIAYQB2AGUAO4DAAMBA8CFoYZFj4SFjcgBhZAAAoFMqAAFncIsAjgBvAG4ABGFmAADgNdg43fAlbHlGdW5jdGlvbgCgYSBpAG4AZwA7gMUAxUAAAWNzpACoAHIAAOA12Jzc6SFnbgCgVCJpAGwAZABlADuAwwDDQG0AbAA7gMQAxEAABGFjZWZvcnN1xQDYANoA7QDxAPYA+QD8AAABY3LJAM8AayNzbGFzaAAAoBYidgHTANUAAKDnKmUAZAAAoAYjeQARZIABY3J0AOAA5QDrAGEidXNlAACgNSLuI291bGxpcwCgLCFhAJJjcgAA4DXYBd1wAGYAAOA12Dnd5SF2ZdhiYwDyAOoAbSJwZXEAAKBOIgAHSE9hY2RlZmhpbG9yc3UXARoBHwE6AVIBVQFiAWQBZgGCAakB6QHtAfIBYwB5ACdkUABZADuAqQCpQIABY3B5ACUBKAE1AfUhdGUGYWmg0iJ0KGFsRGlmZmVyZW50aWFsRAAAoEUhbCJleXMAAKAtIQACYWVpb0EBRAFKAU0B8iFvbgxhZABpAGwAO4DHAMdAcgBjAAhhbiJpbnQAAKAwIm8AdAAKYQABZG5ZAV0BaSJsbGEAuGB0I2VyRG90ALdg8gA5AWkAp2NyImNsZQAAAkRNUFRwAXQBeQF9AW8AdAAAoJkiaSJudXMAAKCWIuwhdXMAoJUiaSJtZXMAAKCXIm8AAAFjc4cBlAFrKndpc2VDb250b3VySW50ZWdyYWwAAKAyImUjQ3VybHkAAAFEUZwBpAFvJXVibGVRdW90ZQAAoB0gdSJvdGUAAKAZIAACbG5wdbABtgHNAdgBbwBuAGWgNyIAoHQqgAFnaXQAvAHBAcUB8iJ1ZW50AKBhIm4AdAAAoC8i7yV1ckludGVncmFsAKAuIgABZnLRAdMBAKACIe8iZHVjdACgECJuLnRlckNsb2Nrd2lzZUNvbnRvdXJJbnRlZ3JhbAAAoDMi7yFzcwCgLypjAHIAAOA12J7ccABDoNMiYQBwAACgTSKABURKU1phY2VmaW9zAAsCEgIVAhgCGwIsAjQCOQI9AnMCfwNvoEUh9CJyYWhkAKARKWMAeQACZGMAeQAFZGMAeQAPZIABZ3JzACECJQIoAuchZXIAoCEgcgAAoKEhaAB2AACg5CoAAWF5MAIzAvIhb24OYRRkbAB0oAciYQCUY3IAAOA12AfdAAFhZkECawIAAWNtRQJnAvIjaXRpY2FsAAJBREdUUAJUAl8CYwJjInV0ZQC0YG8AdAFZAloC2WJiJGxlQWN1dGUA3WJyImF2ZQBgYGkibGRlANxi7yFuZACgxCJmJWVyZW50aWFsRAAAoEYhcAR9AgAAAAAAAIECjgIAABoDZgAA4DXYO91EoagAhQKJAm8AdAAAoNwgcSJ1YWwAAKBQIuIhbGUAA0NETFJVVpkCqAK1Au8C/wIRA28AbgB0AG8AdQByAEkAbgB0AGUAZwByAGEA7ADEAW8AdAKvAgAAAACwAqhgbiNBcnJvdwAAoNMhAAFlb7kC0AJmAHQAgAFBUlQAwQLGAs0CciJyb3cAAKDQIekkZ2h0QXJyb3cAoNQhZQDlACsCbgBnAAABTFLWAugC5SFmdAABQVLcAuECciJyb3cAAKD4J+kkZ2h0QXJyb3cAoPon6SRnaHRBcnJvdwCg+SdpImdodAAAAUFU9gL7AnIicm93AACg0iFlAGUAAKCoInAAQQIGAwAAAAALA3Iicm93AACg0SFvJHduQXJyb3cAAKDVIWUlcnRpY2FsQmFyAACgJSJuAAADQUJMUlRhJAM2AzoDWgNxA3oDciJyb3cAAKGTIUJVLAMwA2EAcgAAoBMpcCNBcnJvdwAAoPUhciJldmUAEWPlIWZ00gJDAwAASwMAAFIDaSVnaHRWZWN0b3IAAKBQKWUkZVZlY3RvcgAAoF4p5SJjdG9yQqC9IWEAcgAAoFYpaSJnaHQA1AFiAwAAaQNlJGVWZWN0b3IAAKBfKeUiY3RvckKgwSFhAHIAAKBXKWUAZQBBoKQiciJyb3cAAKCnIXIAcgBvAPcAtAIAAWN0gwOHA3IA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YwAAoN8i4SFycnCgtiEAoD0pgKIqImJjZG9zACsVMBU6FT4VQRVyImNhcAAAoEgqAAFhdTQVNxVwAACgRipwAACgSipvAHQAAKCNInIAAKBFKgDgKiIA/gACYWxydksVURVuFXMVcgByAG2gtyEAoDwpeQCAAWV2dwBYFWUVaRVxAHACXxUAAAAAYxVyAGUA4wAXFXUA4wAZFWUAZQAAoM4iZSJkZ2UAAKDPImUAbgA7gKQApEBlI2Fycm93AAABbHJ7FX8V5SFmdACgtiFpImdodAAAoLchZQDkAG0VAAFjaYsVkRVvAG4AaQBuAPQAkwFuAHQAAKAxImwiY3R5AACgLSOACUFIYWJjZGVmaGlqbG9yc3R1d3oAuBW7Fb8V1RXgFegV+RUKFhUWHxZUFlcWZRbFFtsW7xb7FgUXChdyAPIAtAJhAHIAAKBlKQACZ2xyc8YVyhXOFdAV5yFlcgCgICDlIXRoAKA4IfIA9QxoAHagECAAoKMiawHZFd4VYSJyb3cAAKAPKWEA4wBfAgABYXnkFecV8iFvbg9hNGQAoUYhYW/tFfQVAAFnciEC8RVyAACgyiF0InNlcQAAoHcqgAFnbG0A/xUCFgUWO4CwALBAdABhALRjcCJ0eXYAAKCxKQABaXIOFhIW8yFodACgfykA4DXYId1hAHIAAAFschsWHRYAoMMhAKDCIYACYWVnc3YAKBauAjYWOhY+Fm0AAKHEIm9zLhY0Fm4AZABzoMQi9SFpdACgZiZhIm1tYQDdY2kAbgAAoPIiAKH3AGlvQxZRFmQAZQAAgfcAO29KFksW90BuI3RpbWVzAACgxyJuAPgAUBZjAHkAUmRjAG8CXhYAAAAAYhZyAG4AAKAeI28AcAAAoA0jgAJscHR1dwBuFnEWdRaSFp4W7CFhciRgZgAA4DXYVd0AotkCZW1wc30WhBaJFo0WcQBkoFAibwB0AACgUSJpIm51cwAAoDgi7CF1cwCgFCLxInVhcmUAoKEiYgBsAGUAYgBhAHIAdwBlAGQAZwDlANcAbgCAAWFkaAClFqoWtBZyAHIAbwD3APUMbwB3AG4AYQByAHIAbwB3APMA8xVhI3Jwb29uAAABbHK8FsAWZQBmAPQAHBZpAGcAaAD0AB4WYgHJFs8WawBhAHIAbwD3AJILbwLUFgAAAADYFnIAbgAAoB8jbwBwAACgDCOAAWNvdADhFukW7BYAAXJ55RboFgDgNdi53FVkbAAAoPYp8iFvaxFhAAFkcvMW9xZvAHQAAKDxImkA5qC/JVsSAAFhaP8WAhdyAPIANQNhAPIA1wvhIm5nbGUAoKYpAAFjaQ4XEBd5AF9k5yJyYXJyAKD/JwAJRGFjZGVmZ2xtbm9wcXJzdHV4MRc4F0YXWxcyBF4XaRd5F40XrBe0F78X2RcVGCEYLRg1GEAYAAFEbzUXgRZvAPQA+BUAAWNzPBdCF3UAdABlADuA6QDpQPQhZXIAoG4qAAJhaW95TRdQF1YXWhfyIW9uG2FyAGOgViI7gOoA6kDsIW9uAKBVIk1kbwB0ABdhAAFEcmIXZhdvAHQAAKBSIgDgNdgi3XKhmipuF3QXYQB2AGUAO4DoAOhAZKCWKm8AdAAAoJgqgKGZKmlscwCAF4UXhxfuInRlcnMAoOcjAKATIWSglSpvAHQAAKCXKoABYXBzAJMXlheiF2MAcgATYXQAeQBzogUinxcAAAAAoRdlAHQAAKAFInAAMaADIDMBqRerFwCgBCAAoAUgAAFnc7AXsRdLYXAAAKACIAABZ3C4F7sXbwBuABlhZgAA4DXYVt2AAWFscwDFF8sXzxdyAHOg1SJsAACg4yl1AHMAAKBxKmkAAKG1A2x21RfYF28AbgC1Y/VjAAJjc3V24BfoF/0XEBgAAWlv5BdWF3IAYwAAoFYiaQLuFwAAAADwF+0ADQThIW50AAFnbPUX+Rd0AHIAAKCWKuUhc3MAoJUqgAFhZWkAAxgGGAoYbABzAD1gcwB0AACgXyJ2AESgYSJEAACgeCrwImFyc2wAoOUpAAFEYRkYHRhvAHQAAKBTInIAcgAAoHEpgAFjZGkAJxgqGO0XcgAAoC8hbwD0AIwCAAFhaDEYMhi3YzuA8ADwQAABbXI5GD0YbAA7gOsA60BvAACgrCCAAWNpcABGGEgYSxhsACFgcwD0ACwEAAFlb08YVxhjAHQAYQB0AGkAbwDuABoEbgBlAG4AdABpAGEAbADlADME4Ql1GAAAgRgAAIMYiBgAAAAAoRilGAAAqhgAALsYvhjRGAAA1xgnGWwAbABpAG4AZwBkAG8AdABzAGUA8QBlF3kARGRtImFsZQAAoEAmgAFpbHIAjRiRGJ0Y7CFpZwCgA/tpApcYAAAAAJoYZwAAoAD7aQBnAACgBPsA4DXYI93sIWlnAKAB++whaWcA4GYAagCAAWFsdACvGLIYthh0AACgbSZpAGcAAKAC+24AcwAAoLElbwBmAJJh8AHCGAAAxhhmAADgNdhX3QABYWvJGMwYbADsAGsEdqDUIgCg2SphI3J0aW50AACgDSoAAWFv2hgiGQABY3PeGB8ZsQPnGP0YBRkSGRUZAAAdGbID7xjyGPQY9xj5GAAA+xg7gL0AvUAAoFMhO4C8ALxAAKBVIQCgWSEAoFshswEBGQAAAxkAoFQhAKBWIbQCCxkOGQAAAAAQGTuAvgC+QACgVyEAoFwhNQAAoFghtgEZGQAAGxkAoFohAKBdITgAAKBeIWwAAKBEIHcAbgAAoCIjYwByAADgNdi73IAIRWFiY2RlZmdpamxub3JzdHYARhlKGVoZXhlmGWkZkhmWGZkZnRmgGa0ZxhnLGc8Z4BkjGmygZyIAoIwqgAFjbXAAUBlTGVgZ9SF0ZfVhbQBhAOSgswM6FgCghipyImV2ZQAfYQABaXliGWUZcgBjAB1hM2RvAHQAIWGAoWUibHFzAMYEcBl6GfGhZSLOBAAAdhlsAGEAbgD0AN8EgKF+KmNkbACBGYQZjBljAACgqSpvAHQAb6CAKmyggioAoIQqZeDbIgD+cwAAoJQqcgAA4DXYJN3noGsirATtIWVsAKA3IWMAeQBTZIChdyJFYWoApxmpGasZAKCSKgCgpSoAoKQqAAJFYWVztBm2Gb0ZwhkAoGkicABwoIoq8iFveACgiipxoIgq8aCIKrUZaQBtAACg5yJwAGYAAOA12FjdYQB2AOUAYwIAAWNp0xnWGXIAAKAKIW0AAKFzImVs3BneGQCgjioAoJAqAIM+ADtjZGxxco0E6xn0GfgZ/BkBGgABY2nvGfEZAKCnKnIAAKB6Km8AdAAAoNci0CFhcgCglSl1ImVzdAAAoHwqgAJhZGVscwAKGvQZFhrVBCAa8AEPGgAAFBpwAHIAbwD4AFkZcgAAoHgpcQAAAWxxxAQbGmwAZQBzAPMASRlpAO0A5AQAAWVuJxouGnIjdG5lcXEAAOBpIgD+xQAsGgAFQWFiY2Vma29zeUAaQxpmGmoabRqDGocalhrCGtMacgDyAMwCAAJpbG1yShpOGlAaVBpyAHMA8ABxD2YAvWBpAGwA9AASBQABZHJYGlsaYwB5AEpkAKGUIWN3YBpkGmkAcgAAoEgpAKCtIWEAcgAAoA8h6SFyYyVhgAFhbHIAcxp7Gn8a8iF0c3WgZSZpAHQAAKBlJuwhaXAAoCYg4yFvbgCguSJyAADgNdgl3XMAAAFld4wakRphInJvdwAAoCUpYSJyb3cAAKAmKYACYW1vcHIAnxqjGqcauhq+GnIAcgAAoP8h9CFodACgOyJrAAABbHKsGrMaZSRmdGFycm93AACgqSHpJGdodGFycm93AKCqIWYAAOA12Fnd4iFhcgCgFSCAAWNsdADIGswa0BpyAADgNdi93GEAcwDoAGka8iFvaydhAAFicNca2xr1IWxsAKBDIOghZW4AoBAg4Qr2GgAA/RoAAAgbExsaGwAAIRs7GwAAAAA+G2IbmRuVG6sbAACyG80b0htjAHUAdABlADuA7QDtQAChYyBpeQEbBhtyAGMAO4DuAO5AOGQAAWN4CxsNG3kANWRjAGwAO4ChAKFAAAFmcssCFhsA4DXYJt1yAGEAdgBlADuA7ADsQIChSCFpbm8AJxsyGzYbAAFpbisbLxtuAHQAAKAMKnQAAKAtIuYhaW4AoNwpdABhAACgKSHsIWlnM2GAAWFvcABDG1sbXhuAAWNndABJG0sbWRtyACthgAFlbHAAcQVRG1UbaQBuAOUAyAVhAHIA9AByBWgAMWFmAACgtyJlAGQAtWEAoggiY2ZvdGkbbRt1G3kb4SFyZQCgBSFpAG4AdKAeImkAZQAAoN0pZABvAPQAWxsAoisiY2VscIEbhRuPG5QbYQBsAACguiIAAWdyiRuNG2UAcgDzACMQ4wCCG2EicmhrAACgFyryIW9kAKA8KgACY2dwdJ8boRukG6gbeQBRZG8AbgAvYWYAAOA12FrdYQC5Y3UAZQBzAHQAO4C/AL9AAAFjabUbuRtyAADgNdi+3G4AAKIIIkVkc3bCG8QbyBvQAwCg+SJvAHQAAKD1Inag9CIAoPMiaaBiIOwhZGUpYesB1hsAANkbYwB5AFZkbAA7gO8A70AAA2NmbW9zdeYb7hvyG/Ub+hsFHAABaXnqG+0bcgBjADVhOWRyAADgNdgn3eEhdGg3YnAAZgAA4DXYW93jAf8bAAADHHIAAOA12L/c8iFjeVhk6yFjeVRkAARhY2ZnaGpvcxUcGhwiHCYcKhwtHDAcNRzwIXBhdqC6A/BjAAFleR4cIRzkIWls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ZmdobG1vcHJzdHV3CiwNLBEsHSwnLDEsQCxLLFIsYix6LIQsjyzLLOgs7Sz/LAotcgDyAAkDYQByAACgYykAAWNyFSwbLHUAdABlADuA+gD6QPIACQ1yAOMBIywAACUseQBeZHYAZQBtYQABaXkrLDAscgBjADuA+wD7QENkgAFhYmgANyw6LD0scgDyANEO7CFhY3FhYQDyAOAOAAFpckQsSCzzIWh0AKB+KQDgNdgy3XIAYQB2AGUAO4D5APlAYQFWLF8scgAAAWxyWixcLACgvyEAoL4hbABrAACggCUAAWN0Zix2LG8CbCwAAAAAcyxyAG4AZaAcI3IAAKAcI28AcAAAoA8jcgBpAACg+CUAAWFsfiyBLGMAcgBrYTuAqACoQAABZ3CILIssbwBuAHNhZgAA4DXYZt0AA2FkaGxzdZksniynLLgsuyzFLHIAcgBvAPcACQ1vAHcAbgBhAHIAcgBvAPcA2A5hI3Jwb29uAAABbHKvLLMsZQBmAPQAWyxpAGcAaAD0AF0sdQDzAKYOaQAAocUDaGzBLMIs0mNvAG4AxWPwI2Fycm93cwCgyCGAAWNpdADRLOEs5CxvAtcsAAAAAN4scgBuAGWgHSNyAACgHSNvAHAAAKAOI24AZwBvYXIAaQAAoPklYwByAADgNdjK3IABZGlyAPMs9yz6LG8AdAAAoPAi7CFkZWlhaQBmoLUlAKC0JQABYW0DLQYtcgDyAMosbAA7gPwA/EDhIm5nbGUAoKcpgAdBQkRhY2RlZmxub3Byc3oAJy0qLTAtNC2bLZ0toS2/LcMtxy3TLdgt3C3gLfwtcgDyABADYQByAHag6CoAoOkqYQBzAOgA/gIAAW5yOC08LechcnQAoJwpgANla25wcnN0AJkpSC1NLVQtXi1iLYItYQBwAHAA4QAaHG8AdABoAGkAbgDnAKEXgAFoaXIAoSmzJFotbwBwAPQAdCVooJUh7wD4JgABaXVmLWotZwBtAOEAuygAAWJwbi14LXMjZXRuZXEAceCKIgD+AODLKgD+cyNldG5lcQBx4IsiAP4A4MwqAP4AAWhyhi2KLWUAdADhABIraSNhbmdsZQAAAWxyki2WLeUhZnQAoLIiaSJnaHQAAKCzInkAMmThIXNoAKCiIoABZWxyAKcttC24LWKiKCKuLQAAAACyLWEAcgAAoLsicQAAoFoi7CFpcACg7iIAAWJ0vC1eD2EA8gBfD3IAAOA12DPddAByAOkAlS1zAHUAAAFicM0t0C0A4IIi0iAA4IMi0iBwAGYAAOA12GfdcgBvAPAAWQt0AHIA6QCaLQABY3XkLegtcgAA4DXYy9wAAWJw7C30LW4AAAFFZXUt8S0A4IoiAP5uAAABRWV/LfktAOCLIgD+6SJnemFnAKCaKYADY2Vmb3BycwANLhAuJS4pLiMuLi40LukhcmN1YQABZGkULiEuAAFiZxguHC5hAHIAAKBfKmUAcaAnIgCgWSLlIXJwAKAYIXIAAOA12DTdcABmAADgNdho3WWgQCJhAHQA6ABqD2MAcgAA4DXYzNzjCuQRUC4AAFQuAABYLmIuAAAAAGMubS5wLnQuAAAAAIguki4AAJouJxIqEnQAcgDpAB0ScgAA4DXYNd0AAUFhWy5eLnIA8gDnAnIA8gCTB75jAAFBYWYuaS5yAPIA4AJyAPIAjAdhAPAAeh5pAHMAAKD7IoABZHB0APgReS6DLgABZmx9LoAuAOA12GnddQDzAP8RaQBtAOUABBIAAUFhiy6OLnIA8gDuAnIA8gCaBwABY3GVLgoScgAA4DXYzdwAAXB0nS6hLmwAdQDzACUScgDpACASAARhY2VmaW9zdbEuvC7ELsguzC7PLtQu2S5jAAABdXm2LrsudABlADuA/QD9QE9kAAFpecAuwy5yAGMAd2FLZG4AO4ClAKVAcgAA4DXYNt1jAHkAV2RwAGYAAOA12GrdYwByAADgNdjO3AABY23dLt8ueQBOZGwAO4D/AP9AAAVhY2RlZmhpb3N38y73Lv8uAi8MLxAvEy8YLx0vIi9jInV0ZQB6YQABYXn7Lv4u8iFvbn5hN2RvAHQAfGEAAWV0Bi8KL3QAcgDmAB8QYQC2Y3IAAOA12DfdYwB5ADZk5yJyYXJyAKDdIXAAZgAA4DXYa91jAHIAAOA12M/cAAFqbiYvKC8AoA0gagAAoAwg");
+const decode_data_html_htmlDecodeTree = /* #__PURE__ */ decodeTrieDict("!}.&u%}'&}*'~!6*)%&,~!J~!J~%L~y<~!R,~~%Lu~~#GD~~#|)1#%}^%}2%+#.##%##%}&%##%'#%##&%#%#'%#&#%#&#'#%%#&#%##%#)%''%&%#%#'%#%%#%%}%%%#%#&(23#%%#&-%0%('1#(##%#'##+%'*.:1}#%#6-+(%'%%#%%%}#L'2351&('%}&/N'(0(/*-%(%%}#'+&T%7.2}#&%&#%#36/5##%&%%#&#%%#))2%%##%&&'0~!#*+&'%1~!%).'3q?&%'1~!.##%6(~!+%%%(Gw'rT~!E#<nA%#jZ~!H%(~!42##~!*31&~!G%U~#)5~#`3~!J~!Z~%]~%Y~%C~!q~!u~#kz~%#~!6'~!D~!U~!?~#T~!c%~!G#'~%7|~!G~!J~!G&~#pb~(Df}#%}*&}#%##%##%##&#-}&'#'&%#.++}%mI,#,@&(}*%}*'%&##&#%##%}&0}#.},U},%}+%}&%}#%##&}B%(}(%}+%)})%##%#&}&%##%&}<%}>%#%&}*%}(%}9%}/%})%}*%}*%}?&}&%}3%}&*#%})%#%#)}#&#-#+*%E%%'%'#%}#*V##&##I}#&&##%&%#&&Qf%%))w/0+&%#(#.%-''''++++7}>%4'',##1,#%#&%##&#'##&#*#9)%&%}#*}%,#+P(%A&%#'&##wSD',9E00#y#@}(+}&%&>~!#~!X}#*}(&&}(&}(,%}%&#+&}#&}I%#%}%)#(},'%#*}4%%#%}(''}#/##(##),%-##%%)#&}(.}&%#&}%%}*&#%},&&}&%}#%*'#%})%}D&}&%}-&}6&#&}-,%}#%})-(~+`~,=?~I9'9%~!,#%})%})%}@%}?%}(~!?~#<~#pP~#BG~#=1#%K+~#?#~%;)~#A~#mF1~#A'~'X%'~#lR~#N~'N~#r~#m#-~#i'?%#'%~#B%##%,%#~#_%#0%~#]732~,w~2+#:&#%&'0%&>%}#>##F+)#%&&#(+_}4&}-%}(&}@&}O7Fdf0@+/v4}&WU##&/0#&'('B#%}.%}'+#%}#%%&#&%#%##+#&#)#6#'#.},%}c%},%#%##%&#&%#&~#>'*-.%##%##%}#%%}%'~#)D1}#%*&~#_%%'(~#S2%'.}#~#=##*'*-%}&'%'##&&~'E%.#&~#M4}%%##&'%#~#O1##%&#'+~#<B%##%%'%+~#;#@%}#&%#&&%#(~#H1}'%'##&&~#?A}&'~#D#%32}'&&&&~#[}'(#%}'~#;C})&}%%#%~#=&%,3}%'(#%%~#^'#&&)#%'~#Y%-~#d-%'~#^%%&#&&&}#~#b~2t*&'~&(~&@~0%~e~3}%*''0})&}+~!9##-}#%-hD*)1fC#%/&/fB#40~!+#)*4~!+~!K'&:~!/*7~!.#~!H~!L':~%x&~!H#~!*~%1~!I#~!+A~#p'~!F~~#-#~,,(~.Z~!V~%;'B'mq-W~!N~%I%#&&#&}#%},%%}'%}+X#%}#&}(%}'%}<%}#%}%%'}'%}:~![)9@~%>~#UA%-%##&~!C%~!-.9:~!1~!-^2/:a~!y,D*J#-5)/4~%23,~#G~!L1~!0X3`~!2+~!!0-~&E~!W~!o,>Y&]~%cZx_&~#O*9#A#'#+I'%#)~!0B*-5A+-((F&*M#)(-7-5+'-3a5Vi~!Y~!?+[)%3),ERHm~!+:D,VG.+)?fB%%*(%)'(#&80%1'8`K8?`+'Z#&O&'H5#*9)A%%5&3))0%39+.*7#()&&*=4@**L)<'_&*+..;(#*+)./&0#3)%')-8(4ixD(&.}%,('aI:,)%,k2231T)I'#/-W7,/'Q#.'Y24+h')37</31&83##&0#),H(?'&?/1##%#&&#%''-%&&&#(&''&#.-'%#%%(,')*'&#&#'##%(%(#%('#&##%%%%('%#%#%%#%#&%##h>w+v<ayvyvcg.uuhKr}g/v|g>u9i[~>g5uI~=RvdwEg;v/g;uk!!TTSx]@RT!U!#!@VBRUU!'UTe-d0c`e&gSdicedFcrdTaqb.kYcAohdYd@a3e+d}dMdtd.aJ#bqcK`dle/e.e'dwdPdodddjbEb}ogd^ofdpduc6j?l%d{drdqc)d7bacOdQ%T#Y)X.sR[yH>6Vyv3[xwLu>vo'!*.[yBacahoj>6Rew3[xqdZa#!a&#^(X-[yG>6Vyu3[xvg3sEr|g.u/Ri9db0T#^(Xa)!-[y;>6Vylg4wKs{JwNZt3@3r=c4Z([xlg;wKt!cpq's@v7A'*a(a+!-a#[y<3Dt?3Dt'>6Vym3[xmg9rxsNJwLZt4~?r?db1T#`-!(Xa,!0[yS>6Vz%NuQs.g4wKtnJwNZtS@3r>c4Z([y%g;wKtrdga8!a(!#&T*Y-Xa#!a0<or[yc3Dtq>6Vz43[y3JwNZtf@3s!Ju}!%Dti:pm3c_%X#tjB5pkd6q!r]u?voC'*-a.a2!0a&a+[yI3DtI3Ds~3DtH>6Vyw3[xx;:s#~<5pKJwNZtE@3r~d`a)!a2T#a.(!+U.X1[yT3Dt`3Dtv>6Vz&3[y&g9rxwzcxstPu.<rAJwLZtT~?r@dZa%!a.&^*Za(/Reu[ya>6Vz23[y1g3sEr}wkg{NuQRg{ci(U#5@b`~,cg#U(2WnH5wugcRh7dX#T(Y,a'Ta!!a,[yZ<]mj>6Vz,3[y+Pv#5ReZKu+=,%!H}7ABwkaS?Rh:BcW(X#<]mrj:ubv/ARekdg%!(!a.*Ta(Y.X1!#sP>Rl*Dt6[y>>6Vyo3Wf*jOvuumvuRgRJuq*!:9<B@bX~3jVv&v@s@5Re[d/rQt{uAvo&a&a*)a2!,0Wf!3Dt0=Bs'>6Re}3[xy~<5s%JwJZt1~Gs)c;&!#2sJkNuXvzq7rxu,Re8dka4!a8(aEZ+a@Y.X1Xa)[yd=Bs(3DtP>6Vz53[y4cX#X&Re:avRe9~<5s&JwJZtQ~Gs*i^rzvdRg+Jv{%!2sbB@bX}kdga,!Za?&^*T1/!a'Dt+[y6>6Vyf3Wf%g/u;s4hGu6?Rh-JvZ,!c%#&RoX54Rivj7uyvf8RgTKvZB%*!2sGh<vu5Rgq<=C::9bb~#dZ#T&Ta6Y.X*Dt>[y93Wf)coZ(T,6VyifluvRgC@95@B@bX~/hFu34cC#T,k/unq8w8Q5RkUklwQuzunq8w8Q5Rk8d/rJu?v8w9)-&!a0a;a&aIWejg3sEr/h1s<DtDJvyZqY5aws3Jvy!&Wei~Hr1:au5@Bag>23E~5c:Z&bX};kKv?w&unuVu5Rjc;>bs)#~@:Rh.=ay<a]C;b`}Vd6s/t{uAvoaxa()!a,a7%-a#a2Dt,[yF2Wo[>6Vyt3[xuNuPRi&NuPwpi#RoWh?vf8Ri%Jv]!%Ri:KvxD!.'2WeAjZu`q9rxu,Re7woeAg-unLq(qA_/*2Wg_g3u5q^9:4E}/jTrxrzv=Wkkd~0UX#^^Xa-a1a5T&a=U1a'*aEa]!a*aPaA-adok[y54Rn>;:p3~Dp5g9rpsFNvZqjg3uJp4~<5p0Pw;5qlJwNZt*@3p1Pw:5p/Ou!5p2JvG'!6Vye=<qnJvh_[xhg3v,Rh3kOwOw-sDuev/Re^dha[a%!%!a+#Ta7)-5TaCaO!aka!a)sf[yb2>Rl!9ARiq5E}Qg=ucRkBE|oJrJ_@Wk~@Wk{JrJ_@Wk|@WkyJrJ_@Wk}@WkzJvO_[y2g-vMRmiKuYC!)&>Ri;>Ri<@3RkNc](X#@9Rk=g5vuRmhKvDB!+'=]meg3u4Rmgd)#Y'Vz3CARmfd`a+!%T'!+#Ta1Ta6TaM-sTDt9[yA9sYd'%Y#s[[xpj:ueunaXRgEjRq,v-vuqdd2'`#6Rev<32@5>:2<E}5xIo9a*X#Y(;5RePJvD_g>vyRgNj8w)v8<wggs:RgXiZt|vjx,hSq3ah!-(~@:Ro/Ou!5RhWj^v(pyw8unRhUdx-UY#^Ua.a3a70!)%UX1TaDa)'omRiRRhE[y:3Dsz=Br,>6Vyj3[xkg6ruwjcqsrPw;5r*Ku]D'Zt-@3r(~?r.i[vwv]dU1a--U#`a4(g/vsRhPOu!5RhLj:rmu9Wo!~@:wdh@g/vsRiTjXuvvNr}:RhBj^v(pyw8unRn]dz1UYa'a+^Y(!aETZalaRY.Ta?a4[yDJw1!#qLsW>6Vyrfzq-pLflpwRe|Js>%!Dt@3Dt&Jvy_[xs~HrnjMuwpsw'RecKu+D#'!t<~Grl~?rjg5u-x,gwp{ah!-(~@:Rg~Ou!5Rh'jXuvvNr}:Rh#cW#X/c;&!#2sLi[v7u7RgpJv)(!iLrxu,Re6j7v@s@5Se[e7d`aW!Za(a`T.a#!a3!&aDa-!9)Dt_=6s+3[x~~DR|h~DS6avhGun5RkZj3w)v-]mkKunB!&*]kb97R|i<ARk<c:Z(6Vy}Juh'!wziMRoS:F|vkLuauJv5vtvQRh1d='T+Y#VyO~DR|jcF#T'7R|g97R|kJv3'!ay<Rj,Jvh&!:ReXcsa6*a+#a#_aIRf9aLRf?c,Z&Rf5Rf7c.Z&Rf;Rf>cQ#%T'p-Rf8Rf=ct#%'(*!,p,Rf4p+Rf6Rf:Rf<d~'Ua%U*^UYa(!a,-!#a4YaTalaEX0a8a<Weo3Dt/3Dsx=Br93Wen~Dr;~<5p<JwNZt2@3p=Pw:5p;Ou!5r3c7&!#:p>3Ds}KvGB)_6Vyk2sM=<r7x'eovA(!hFu1ARf}cV#X&@r5j6rvwQa^Rf3c=Za'wkghJv__g;unRggA53B9=b^}%j6uduo5Jq;!(hIv%2Re`Ou4ARe_e%a#^^^Xa&!a*a2!&a6YaP!*ad!#a:aE/5Rn?[y@>6Vyp;:pE~DrY~<5pBJwNZt8@3pCh=rt3rWPw:5pAJup_[xoNuPpF9c!#'45pD5ARn)d8#X'X*3@rU72s]h>v<<sSjJpqvewOJq/(!hNw'5ReBk0s2u3w/w'5ReE5@Jq.!a+JQ!&WeU23d(#Y&RjG5]jBk!u7w&u0udARjEe#+^^^Ub#!a2/a`Z(agT1!a-a;|@TaG!aS[yV=Re~fow'RguNuPRe?bz#'>RoUWeL>:Cbb|?JwPZtVg6ruRmzJvD'!6Vz(g/vmRh~Jvy_[y(g9voRgyx*cy(#2>Ri2B9b]~9kIw9u7rluJu3Rg]dI#a%UY'@=p%CAx.gQZ&RhwwygtRm{x5g_Z'+ABqR9Woa=Bp&dV#^*Xa'!&@o{g4v]Rk;Jv{!%Rk[wkkiA5RkiwwfUB=x,fUuqC&*!>RfTg8v0RfV~ARfSd;rJsAuAv9wR'ae+/aO!a@aza/a#[yQ@Wg!2Wemg3sEr0JvB_g>uvReWg2v+Re=KupB_+[y!2AbY~-~Hr2AJwD!(h<~El>h<~El?Kun@+_:9b`}Kg-v/Ri3g;vtwyk_9]k_d=&T#*U.6qh@Ab`|K9:H|CJv[!&3Dtex'fDwC%!Rf[9WlMd[(^X,!a%Z06Vz!@WgBg=v~Rgvg,QRe@awd,#Y+jTv|Q~EfWj]uNr|~FRfXdy#Y&^Ua%!aO.!(a)Ua;=!a@aKap!a-,a!Ta]a[rSa]p?[y82sK=Bq~;:p:~<5p8Pw:5p7d'#Y'Wf(;RnRi[u4w&RgJJvG'!6Vyh=<r#ijuuv/sIKuYD'ZtG@3p9~Gr&d2#`(g<vtRgFj`u5w&rqpxRf2CJuY!+:wfnTOu!5Rg}jNs1ucv&RfwJvA!&3@q|BDcC#T,k/unq8w8Q5RkTklwQuzunq8w8Q5Rk9dga#!a'!a=#a0!:+Tb*b@aO.a4!aba8aFJv^}?!VyR~Dr<g;u%Rn.~<5p[x'e`wNZtR@3p]Pw:5pZhNvjBp.woe_g5u-r4JwF!%DtO3:ooc7&!#:p^3DtpLuGw(!+%)Dtk6Vz#2sd=<r8d'#Y([y#<x3gJt`w@!)%}MRiowzikRij=]ilxAf3,U(#B2Rf#g0v-Rm[ck{`U#]giKv3>)!&6Ri154s,KuGB_%@r68r:dJ|t`#X(9<E|u2@H|rx3gJu?w'!+'1Nu7Reg4=H~+9<wxgY95Rm]xLggZ-`(X}U2:Ri4h<uOawRmsJv__5@bb{jbV~3dka#a'a]!,#a+U=a>b6a3b%!/aKa/)!arwve^VyJ;:pR~DpTg3uJpS~<5pOPw;5qmPw:5pNOu!5pQJvG'!6Vyx=<qoJvA!{~Jup!%@qk7Rn/KvyD!}''[xz;>wkh'?Rh,x8gyt`w5D!&),(SgyccRgztJ@3pPB5p#d'(Y#<]mmifubw&RgoJvE&!82s^JvF&!8Rf,ADb]~;x=h'rNu]vK!,%'*0RnORh)4Rh*AqQg-vaRnNg;wHwkh'ba~4cE#Ta*x3gctyw@'!+%RnFRnD<4Rn@hFvK5RnCxWg[#`&a0Ua()`1Rm75Rg[c]%X#qi8Rg^NvdRj>BwzgZauwji7Rm6A4wgg]d1#&(*,.0a#Rm;Rm<Rm=Rm>Rm?Rm@RmARmBe%#^^^Xaea?aC/b+(,!a+a#!a/!>a&Ta<aKbD!2wphBRnk[yPw}hE|.=Br-3Dtm>6Vy~g6urRf.x,hPrNav!%'RnqRo%Ro#Nu;q[Pw;5r+JwNZtM@3r)d'#Y'Weh;xChL#`&RnmRnoKu}>%(!Rne~Bs-;2wjcussJv+'!aYSO}6@B<5?ba~8LrNvj!.%*ROwungw~ng~:9;Ri^>wtnig;wHRnixDh@|(UZ.x1h@|)!#:2<H|*xHn]#-UX'3Ro)z=iT}6ARns=Bwsn_wpnaRncw]aR(#UXa&Ua*a/=]iPd'#Y&Ro'WnXf{QRm2hNvj]nZd`'T~&1`{|`#9b]{}c:'!#Wl{>@=be}]?cl{{U#:5Abb}Jds#^YaF!a*b4a#a3aPa>&Tb!bH!*a_!Eau?/a&RjY<]gj>6Vz*;:pe~DrZg,QRj1JwNZtX@wihspcJvZ&!VyX9WmOJu|!|N2WmHJvh&!]ht~Bpbcn&T(!#RmQ<s7Nu;padH#X'`+WmJ@>RmKCARhnKup=!)&Wf+:RhqNuPpf9c!#'45pd5AwghpARn(Ls@w!%,)!RmP@Wfe<E|IJva!&WmNg8vsRmLd`*.`#Y'Xa!axRn*]hrA8Rhug5s@rXg8u!RmMd8#X'X*3@rV72smdI*#UY&RmICARho~GsgxVgd)Ta'U-Y&Xa!T#RnEWnA@Wffg1uDRi0hFvK5RnBxGnG&#`%owp)@wsf+bX}Ze-*1!a*^^^Ua|!#a.aq&Ya2!a>.a6!a:aO`aJDtL[y`@Wg#>6Vz12@wzoYRoZNuPRi!NuPRhzg=ucRi,@=b`{Yg=ucRi-ACJvB!&Sh[ebSh]ebi`wUuFRm4Jw2_[y0JvB!.<Ju(!&SoG}6Shd}6<Ju(!&SoH}6She}6Kur@._g5vHRieJvx!{L2G{Kx6gd'T#?Rh82Wi5cZ#X(g1w)Rm5dW-Y(Ta#!a)!#aYa=wnfE=su2>>bU{0j9udv:<svj8uQv-7RgHdE%#^'sq9sp=>Bb_{TJv`!&g/r|snj6v(us5d,#Y(56H}[978H}]Jw5!&g1rushJvB!+j;v{u5?zDhd}6}bj;v{u5?zDhe}6}ce*#`(^^^a[aea!=!a6a*aoXb1a.!aAbL!b>,b'aL!aV@Wf|2Wlg3[y/JwNZt^@3piPw:5pgJunZou3@rsJva&!Vy_g<v~Rm#JvG'!6Vz0=<r{Ju{%!:pj@WfsiXuJu3Rm:JvZ&!WfA~Bph@c4Z&Dtwax5rubx(#:awRk1@d,#Y&RfjRfid1#,Y(@Wfp2Wlrg5s@ryKu[@!,'=]ig9wlk?Rk>g5u-rqJvy'!@9RkQcH(T#=>Ri~@<wkj(Wj(KuZB*!&<7rw@9RkRcH(T#=>Ri}@<wkj)Wj)dg(Ta2Xa9X#`-!a*CARhg@@=I}d9x;c~#X%so=<sj>2@@=aybb}XjWv0Q~EfEj3vLv;<d,#Y(56H}`978H}_dgaPaFa'a/!#a3Y0a_a;a|!1(a7-[yE3[xt;:pJNvZrrg3uJrvJwNZt=@3pIh=rt3rxPw:5pGOu!5rpJvG'!6Vys=<rz@c4Z&Dt(ax5rtJvZ!&~BpH@wsfNg-vaRlNci*U#=<wei<F}a5@Jq.!a*JQ!%@qZ23d(#Y&RjH5]jCk!u7w&u0udARjFd/prq=tyvpaEa(a:.!a1aZ(@@=I}:9wpd%=<sX55w_h}@@=I{t=ay<aU@@=I}T=ay<2@@=I})?C9:9au@9Cb]}DP~=x-fAZ(2Wl1=ay<aU@@=I}>5@d##Y+jTv|vV~EfFj]uNpn~FRfGdgaK!Z2&!a8a-Tb({E!acTbM*!a(DtY[yYd'%Y#sl[y*hHvh>Re5x2c{Z}.j4uCvcawRiMd+#X+_x&d!},<5RkX;2Hzw@x,gavfB-!{CcF&T#Roe;RodwWbBg5urRgaKvHC*_6Vz+<4opieuew&Rmq@d]&Y)X,T#X0Rh}<BqP=4qS9:ReMg/ujReNJw0!/<Jui%!bd{kawwnemRelAxUa?a3#*.&UX(Ya+a/RhvRnQ<o}9Wmtd-#Y&RgSRmw9;Rmxay=Rmyg-vaRmuxEhSrNu,v-voC!%(aR.a(a7+1Ro1>Ro5CE{A9b]{@;5x#eO{:g;urRi+KrNA!%(Ro3>Ro79;Ri_Ku@>{;&!x%gX|{KunA_+g5QRj/g3u5Rj#g>uERj%wio/xRhS&!,!#^1U}wba{8>>@=be}qC@:D5ba{7Ku+A&!}x?ba}t>>@=be}se(aA^^^Uat!b0#{pa+awUazbGa#aLb9bgaWac'a5TbS=Br!d1#`%scp_Jvl!#rT>Re0JvX&!VyN=H{Fcm#U&:pY=ReaJv2&!]h0=]nUJvG'!6Vy|=<r%JrM_=]h2@Wlud'#)U'Wf'b]{i=]h/Jvh!&~BpWg=v]RnMx+ny#'Nu;pVwjnu=]nwxJnx,T#`&Reqwjnt=]nvieu9vrRjLLuYwP(#+!th@wih5pX~Gr'g5v/Rh4KunA'!-CARnP@wwiN:Rm_9x'cvw>!|l=<saKvAA!0&3@q}>w^e1bp#&Re2Re3BDx7gH#T|f5H|eKuZ>!%(:qNAH{]Jv6!+3B2B9=b^{X<5<B92:E{ZLvhwA(a;a%!igQuyRmad+#Y}m@3Rh5d8#X'X*:AqUAHzmaxwbh<aXRnVcF}RT#Nw&cj#U(BWnug/vsRntdka)(a3+.Zb7aYYan1!bVa@Xa}[y^@b[{G=H{+hFu73Rj&Pv#5ReQcK%T#sig1v{Rj'Ku+D#'!t]~Grm~?rkKuMB!01d5#`'Vy.ta3Dtu~Hroc8#'{^45s85AwZbP&!#Rn!wghxWn#KvEA!)&2RlA2RlBx:h|#(T,=]j09Wobz>x]z/@awRoTd+#Y(az]hFhCrm4d,#Y+jTv|Q~EfMj]uNr|~FRfOdCa!Xa9_X#@<plJvf!%b`{(9;Rgwc;.!#2x7cw#T|UDb]|T5Ju={(!=@E{&Jv)&!Ab`{'awJvf!~*>>@=be{#KuY>!+&4Ezyi[ugv&RjIdea+T)#UXa&T-T&a!Rh9auRmW=]kLg5vuRn+g3u4Rn-Ow6ARn,hHus5xNk?#UX(U~)/g8v0RkD~AwkkF?Ri.OuNBwkkA?Ri/d|a2`a*^UYa.!aBTZaTa'Xa;!(!2!-a#b2[yC>6Vyq3[xr2Wi?g1rusVh%s?DtF~<5rbJs;%!DtBfswKtCj[uvuSsEu3RgVx3o:u+wN'*Zt;@3rd~Grh~?rfg8w)Lq)qE&-a%!>bI|`jWv0vV~EfCjTv|vV~Ef@j]uNpn~FRfBcK#T']gWNu7x,k7q4ai(0!hHv8<RhmkMu9vrsBuev/RhlCJvB!,g<v{wchh~@:Rhji[vrv{wchi~@:RhkdS&a5UY#Ta!RgPwwiI5BwciI~@:Rh`x'iJvj'!5]iJPu8Bwch]~@:Rhach)U#h3rp]gLh@t|Ax,hTq3ah!-(~@:Ro0Ou!5RhXj^v(pyw8unRhVd|)`,^UYas!a?/a2Z'a^Ta{Tb7Ta(a#!a,Wf&9sZ3DtAadamov=Bqt3[xig8vsRm~>waiL2b`{QJv*_Ouv2qgj<v]v2BqfdR'X*X#Y-@3qr~Gqv~?p6hHv-]glPup5Lq+q?_%*b_{qF{n9b^{rOu4ARhpKvCD!+&~Bqp:5Dbb}nwoiKl&unuTuBv]v+ueunaXRf0=Jvh!0nKufu8v1w&w7q%w&uHrz:Rgnj5w,uxDJq/(!hNw'5ReCk0s2u3w/w'5ReFd>Za&!*UaA=<wkgsRnSJv^!%Refifw3vyRgOKu_B'!,<]gkiiu:w&Rh<=C@a^<B57@2F{[<B5@aW:=3away9A5aW=<B=C@a^<B57@2F{Ie-#`(^^^bCara.b8aza6!/bZ,!adTbnTbOb+aFaS!aAT9@Wf~2Wli3Dtl2@d,#Y&RfnRfmJwJZtN~GqyJva&!VyMg<v~Rm%iXuJu3Rm9Jv[_=]ih9wlkDRkCd1#`(@Wg>2Wls3cH#T(@<Rj*=>Ri|b~'#23s9h<~El.d'#Y&Dtxi^rzvdRl#d*#U%(o|B2s`hJwSaxRmDKv4B&!1:Rmdd5#`'Vx}to~Hq{x'f1v3(!BA5ba|bJv_&!Wfug1v]ReIdO+U/Y#&G}-8wze=Rh{g1v]ReHg/uQRf/by#)ibQwERl/cH#T(@<Rj+=>Ri{cNu+vlax-!(#a0qa9<Rii2;;bU{H;x<i=&X#Rk`<4wwi=C9H~8xAI(Y#<azRi@45wXI<B9;5bb~7dL(X#Xa(+!aL6Vy{g5QqOau:5au2@ay547EzbxOcU(UX-T#Ta#:Cbb|A?wjh/b_|SOw6ARgtihr}u7Rhy<d1#T)X1@@=I|~=ay<2@@=aybb}Sj3vLv;<d,#Y(56H}A978H}@dGpvs@uAu`vcw9*!aFa+ai%(b!aXa8.a?a[ozWey=sU2@G}Nch&U#Rf_WexKu+D#'!t:~Gr`~?r^j]uNr|~FRg*j^psurwJt|RmcKv)@&!)7Rkv~Br[@wxfO:Rl3co#U'6Rezj_q#vIuavjRltwzeyh@vr5JqD0!>aY?C9:9au@9Cb]}9cl#U*5;5<H||jbuus1ucv&Rfvg1v~d/pppzqFr^a--a~!aMat1(hFv;Wiz@@=Izoj5uuv-7Rix~Cw`fk2WlVcZ#X,k)u3vWs@u2]ktg;wEx'fBq(_2Wg/jTv|vV~EfoJv]!15x'hzqG!(P~EfU~CRl_j6v(us5x4i-#T(2WmZ?C2F|d>Kq<aj1!*jTqIsBv=Wl`~Cw`fi2WlWj`v0u*~>RlR=c>Z,k#u3vWs@u2]kr<c1Z+jTqIsBv=Wla~Cw`fm2WlXdmb3!a{(arZa`bkTa%TbQTa-a9+c'!aM!/[yL=Bqug.w'RifhFvyDRj.g>vgwyk^9]k^Jv3_@WfbAARkhJw2_[x|JvB_wkoIRoKwkoJRoLd'(Y#<]gm=<9<H|yd'%_X#skDtb3awwqkgNulRkgdB#^',9:p'hJwSaxRmEBwVb8@4=H|qLu+w50&!)@3qs~?pU>Awwn;;Rn=c:Z'ARn<=<qwKvC@!/&~BqqJv6!&]eVb^z^xRge'/a%+^`#Sge}6<4Rn3=]n0Pw2>Rn8Jw0!&>Rn:>Rn6cY#a7+!a&=<wkaNw~h3z_c5Z{=wjh#=]nLKv^D!&)Vyz=bW|swYb<WetcG#T(2wxa@qVx@gD#Y&b^|V5JwG&!5bb|pg/w&RgD@x=kHs=uAvn!a%%/'+RmSRh694Ro`g-vaRmRhHv-]mlxCcS#`&ba~.5cD#Ta)P~=d,#Y(56H{>978H{Dd_#{2^Y%_+qbbb{6g3sERhsbU{?dfa.,`a(Xa<!aiX#(55RiG54RiHcI#T'WiU3RiVNvdwtfcRlKNvdd,#Y&RlHRlExQgf.1*^T'X#Sgf}6Wn4=]hfPrk>Rn7Jw0!&>Rn5>Rn9Lunw?&a2!,5<oq@@wqfdRlJj5Q~=d,#Y(~ARfcOuN]fdDKw;ay(}i!547E}j?cI#T(@5bV}iCbV}hdv(^^Tb?a40,b##Tbo!a*bR!a<b|a/!aKai!aU[yK=]o^g:v>ReGJwPZtK<7Rh+h<~El,Pv#5ReR@awwxjCg,ulRjDJv6&!]j!z?aQeeg>w=Sh<eeJw;!&axEzOg,Qosc!#*:wkeJ]eJ>x'h-u(!%Ro.w~h.zPdNZ(X,Ya![x{;9ReY;wkgxRiF:x?ap#Y&RmUg<s2Rkod]+UY0TZ'!a&A9sw<=bczLNvuw{gqzNhJwSaxRmCKuLay!#&s_Rf-55b^{uJvZa!!c%#(55Ri654wmiu5RiuawLu,vp!+}^%b_}Y9;wkgxba}o>A9:=b^}zKuh=a''!3awRk3c*'!#aHRk6c+Z&Rk5Rk4Jv)&!awRjSawd9*`#0?C2@EzMj8u<uJ5RmbjQrquJu3x,k>uq@_+=ayb^|W~ARkEOuN]k@7dhzV^X/X&a-#zRzSb`zXcJzTT#2WkVKvDBzW!%FzY9;5bbzWjQrquJu3Jw3%!b`zU=ayb^zQd:#X(T-a!6Vyywxh}=b]{Jg=u1RiAdGp~qHtzv!w(wA+a+a;<!aJaYai'anasb(=azRmV:Cbb{MLq2vb!%')RjuRjrRjtRjqx3jnqCw3!%')Rk(Rk+Rk&Rk)Lq2vb!%')Rj{RjxRjzRjwLq2vb!%')RjsRjpRjfRjex3jcqCw3!%')Rk'Rk*RjkRjl9<CbbzfOu4ARhxLq2vb!%')RjyRjvRjhRjgx=joq*uKvb!%')+-Rk.Rk%Rj~Rk-Rk#Rj}x=jdq*uKvb!%')+-Rk,Rk!Rj|RjmRjjRjidAq&qKs@uAv8Aa.'*-a@a&0!aM@a5[y73Dsy3Ds|3Dt):wxgI2sHJwJZt.~Gqxwsf0ikrzt}Rl0Jvy_[xj~HqzKv_A|D!&WfP8axRoVcf,U#k(v]v+ueunaXRf1Ju}'!g8u#Ri=jQw!sCunLprq>!,')~<5qeGzq9F{W=c##%s5au:5aU3CBE|;d4#X(D!a&6Vygx(b;#(=]ed?C2F{N<capoq2r[a&!aPa9,'Pw;5s:@@=I|,55w_h|@@=IzcP~=x'fCqB_2Wl2>aU@@=I|1OuNBc1Z+jTqIsBv=Wlc~Cw`fl2WlZ~AcTa%!Z+jTqIsBv=Wlb~Cw`fh2WlYk+uNqJsBv=WlSg,u3dca3#UXaMYa)TaB-=cM|7T#<bI}l5@B932:aV2G{BOuNBJq:|M!5Ezt=<B=C@a^<B57@2F{v>cB{/T#=ay<bI{3Jv6!a.6BKq0ah&+!5E}HP~Ef{978BaU@@=Iza<7d#.Y#978BaU@@=IzH~AJq0!(@@=IzG978BaU@@=IzFe,aU*Y&^^^bvJb,b:bFad!a,c2Ta>aL.bo6!a#CbTa'T#Re{2Wlh2@G{yg6t~Ro_NvdRfticuRQRllJv3&!x&c|zs@Jw3!%RflwpfkRlpKuL;%(!Re<@G|C2GzdhIvuBwgjAg-u0RjAKQB%!(GzZ@G|5NuuRl7d='T+Y#Vy[g<v~Rm!==G|>JvA!)@wma=]m1ifuaw&RmnLs@vT'!|/+[y,g:v>ReTJw1!#qX=x!eC{bLu+wT&)ZtZauq_~Graci&U#F|89:r_Lupvq!.)&2RlG8RfaC=x!eF{_h?rpWlmd&'!#X|&]k::xJey#`'T|+<E|&2@H|%dE#(^,g;u.RiEg6vjRiC9xCkA{O|zY#g=ucRmXKs0@!&*@G|m@awRknJuh!,3d(}gY}eJvj!%Rm):Jw3!%Rm+Rm-Ls0w(&!a(a#@b[|6cZ#X'7RkxWgAOu4ARn'dH'U#Y*Vz-Wm'CARm}d]*#a%^a*T'aK!a<9bV{PC=p*Jw4!&SgxcbB5r]idw(wBRmF7xFkt#&`(Rm/Rm8E|!JuY_9:Rl5=wrgr2:bbxd@xXfB(a*#T+!.X0X1Ta/a'T&RlDRfL>RlyARl9b[z[>RfZ:RlL:RfRwlg/ARl;9;RlxKv,A/!%7s69<74=BA5ba{-8Bde#`a<XaKYa1,a'P~=wxfB2bZ}}?C972@@=I}r8@55B9;5bb}G978B2@@=aybb}3j3vLv;<Jw3&!>Rfk=ayb^}4~Ad1#`*@@=aybb{w2@>==<bbz]dx+UY#^UaF!a9!bB'Ya1.!ajXa#%olRhD[y=3Dt#Ov5BrHKuMB%!(Rf^Wep~HrJwkiQjKr|~FRg)Ku+D#'!t5~GrF~?rDdV)UY,Z/_7RkuG{<~BrBg,rlsO:235B@bX}|d?a1!#`(6Vyn5@d##Y+jTv|vV~EfIj]uNpn~FRfH7Lq2vb1!a9-978BaU@@=Iz9978BbU}#~AJq0!(@@=Iz8978BaU@@=Iz7~AJQ|}!978BbU}!JvkaK!AdUa21-U#`a+(g/vsRn~Ou!5RPj:rmu9WhOjXuvvNr}:RhAj^v(pyw8unRn[kPr}p|u7vwv]RiSBd;pppzq@qHQa?(b.!a.a`@.|xa(hFv;Wiyj5uuv-7Riw~Cw`fg2WlU978BbU|wOuNBJqG!(P~EfD~CRlQcZ#X,k)u3vWs@u2]ksg;wEx'f@q1_2Wg.j]uNpn~FRfqJv]!15x'h{qG!(@@=IzK~CRl^j6v(us5x4i,#T(2WmY?C2F{1>Kq<aj1!*jTqIsBv=Wld~Cw`fj2Wl[j`v0u*~>RlT=c>Z,k#u3vWs@u2]kq<c1Z+jTqIsBv=Wle~Cw`fn2Wl]dn1#c(a(b^a2!b/bAT(bj!aDa7bu,a_a{c0!2T0g:v>ReD2@G{42@G{5~DpM~<5rc=Bx6i>{RT#RnI@zCx]y]z:2Jv[!zr5Awyk]9]k]dD(Y+X#6Vz.g=wKtgwhaCwgmTWj2Lu,w%_+/[y-B;b^xeg3u3Rj-2@bX{*KrJ<!+'@Wg(g?QRlC@Jv`!%b[zIwsfII}8JQ_@w|kW|=Jv(%!AqcOuNBJvEzh!bYzjLs@wP#(0!oy@>RkdJwMZtc3Dtd@BcG#T'9bWxg2@2Fznd*#Y+;2x'c}w<zizixNgwa#Z'U+!/!a'!a+w~g~z6wcn{Rn}wcnzRn|5Rh%=]nJg5vuRmvNvdRlvcprJu}w*az*a#!%.a.'Bot9qT]kj@Wg'ay2Gzv@Jv`!%b[zEwsfHI}1;ck#Ux`<Cbbx_Lu+w!a&0*!wko*wwo,So,}6Juqxf!E}PigQuyRm`d3(`#8>Rn%:A5B;bZ~%KvhCa!a2!x>k7#Uxb@b{#xaRk7Jw0!)>wwhlShl}6>wwhmShm}6CJvB!.x'hhvj{!!5Bwkhhbaz}x'hivjz~!5Bwkhibaz|xEhTrNu,v-vpD!a%&/)a3a.,%Ro2t[CE{)@3re9b]{%wjo09:rgc:Z&Ro6=<riifuaw&RmoKrNA!%(Ro4>Ro89;Ri`dSaL'UYzxZb)7Rka3xRhT&!,!#^1U}vbaz{>>@=be}yC@:D5bazzKu+A&!}{?ba}y>>@=be}wxBh[t`u~vJvr!%a!a()a,a0a4RoC=]o;Ju(!%RoGRhdwjh`=]oAg>w#Ro?g5vuRo=NvdRl|Ku]C.!&;RoEJvB!%RoORoMBx'h[v+_?w~h`}~5?w~hd~!xKh]oiptu-utv.vp!#%&a30a@a'a+(a/aOp(o~p!RoDJu(!%RoHRhewjha=]oBNvdRl}g>w#Ro@g5vuRo>c[#X']o<CauRoRAd-#Y':RkpauRoQKu]C.!&;RoFJvB!%RoNRoPBx'h]v+_?w~ha}t5?w~he}ue!/UbhYacXaW^Tc&a;b:a-c/#b&aja1(!cL+!bKbt!bmcRc9aIc?8[yW3Dtt94Rg`Jv}!&SiRMzBhEebShEMNuPRe>x7gL#TzuwjirRipc<Z&>on;>z=h-MSh.Mwqczx'a7vj&!>Re4@=ResJt__NuPRi*NuPRi)j]uNr|~FRfzKrJ>_+@Wfy@Wf]2WocKrJ<!+'@Wg%g/QRl@@Jv`!&awRl<wsfFIzgLu(w*!.*&ShBMwvhIRhI9;RhNx1hK'!#Sn]Mx1hK~0!#:2<H~7cNu+w7D*'1ZtW>Rn1~?rOc:Z&Rn2=<rQ<7wjh&=BSnLMc]#X(6Vz)w[b=a!U#9wzgMc3#&(RgMRitRis<x,gKt`ax!&+SioM=BSilMc3#&(RgKRinRimKurB,!&SiQMzBhDebShDM6BJQ!(P~Efx978B2@@=I}WLrJw!!,a*&@G}O@9wkibRid@@x'fKwC!&SlDMSfLMjUv~Q~EfKKv3@a+!(hFv-]mpx/hYZ(C5RiWz<o/MwkhY?So/M@x,gbvfB*&!SgEM:SoeeehFu3:Rgbda(,^TZa)X/7Sg[eb:2RgI~BrMC@wgkc:wwkcRerx3h(uUvK!&*,SnOM4Sh*MArRg;wHRh(x=h;rJvPwI!a4',a'0@Wg&=BSh/Mg>w=Rh=g3w*wwgGRgGcW(X#;Sg}M2Gzk@Jv`!&awRl=wsfGIz`dKZ*T'Y-:RhR7RhQg5u-p`j6v(us5d,#Y+~Awkia?RicOuNBwkibba}Ld6p~tyu_vbAa'a+!a/'a3aEa8a!>Sh,ebJv{!&Sh@ebSaReb9;SgwebNuPRi(NvdRl)NuPRi'hHu^<Rm^Jvv_@Wl(g;u1Si/ebKu'B&!*Sh?eb@Wl'z@aPeb95Si.ebcpputyvjB)!,&a+0a%ShAMWeK@G}C@WfJ9;RhMwvhH9w{ia}ix,hJvRA1(!zAn[MRhHx1hJ~*!#hFv(BSn[MBJQ!(@@=I~'978B2@@=I}2db.Ua<'X}+T#a0XaG2G}E;wkg|wuh!Rh!x,hZu,@)!&So0MVy)C5RiXACJvB!&5RiY5RiZg8w)cG}*T#2@bU}=KsA>(!a.3wkhZba~(x,h^u(A!&(SoCMRhb5Bz=h[eb?w~hb~6x,h_u(A!&(SoDMRhc5Bz=h]eb?w~hc~6e)aA1T#T,^^^c-bMb&blcPaP(a/!0!bA=b5c@a(!bfbrc#2afwmhARnjwchORnp2Wlf3DtsNvdRl-2@wpa<]m0bx(#:awRk2@Jw3!%RfhwpfgRlnKQB%!(G{V@G|'NuuRl6d='T+Y#VyUg<v~Rl~==G|<Jv+'!aYShC}6@B<5?ba~8@Jw3'!g2QRljhLrpWlOd+#Y'g.w'rIg>w*wgj@g-u0Rj@Lu+wT&)ZtUauq]~GrGci&U#F|39:rELrNvj!.%*RhCwunfw~nf~:9;Ri]>wtnhg;wHRnhx3hDs@v~!/+'@Wfr@9RkSNu&Rlo=@<5GzoKs0@_+@Wl+@awRkmJuh!-3d(}pY#qWJvj!%Rm(:Jw3!%Rm,Rm*de&!1U-U#`)Re;@G|.@9Ri82@wjfvRlq=@<5GzpLvOvr!).&2RlF8Rf`C=x!eE{.Jw3_g2QRlkhLrpWlPde(!#U{s,UXa*Ta'[y'g:v>ReS;x0PZ&RnlRnn~HrKJw1}f!=x!eB|2w]aP(#Xa&a*Ta.Ua2a7=]iOd'#Y&Ro&WnWg;u.RiDg6vjRiBNvdRlzhNvj]nYJuW_2Wm3x)kFze{9d])!a.!,Y01!#&aC!a3RndC=ox~BrC@2b^{pg,rlse7x'ksuq!%Rm.E{xidw(wBRmGx9o+)X#wwo-So-}69:Rl4@xSf@a#XZ'X)X,Ta(/ARl8b[xc>RfY:RlI:RfQwlg.ARl:9;Rlwdn'#^XafaQa1X1TaHTa)@b[{zcZ#X'7RkwWg@Ou4ARn&x)kG#{,g7u/RkGdH'U#Y*Vz'Wm&CARm|bx#(A]gUbUzJj9Q~=d,#Y(56H}l978H{U7d,0#U*2>ABb_xZ978BbU{e~AJQ{g!978BbU{hxMh?ad{oUYZ.x1h?{l!#:2<H{mx3n[t{vl!,&a%3Ro(z=iS}6ARnr=Bwsn^wvn`Rnbd`*T}B0!#^X'BG{c9b]{a>>@=be}F?JvS!&BG{d7BG}(Bde#`a1X,Ya@!a'P~=wxf@2bZ}I56B2@@=aybb}08@55B9;5bb}<j3vLv;<Jw3&!>Rfg=ayb^}&OuNBKuLA!)a!P~=x#fD{f2@>==<bbzl?C972@@=Ix^d6rSu,v7w*C(0a)a6#B+a%!sQ[y?3Dt%3[xn~<5rLOu!5p@Ku+D#'!t7~GrP~?rNKvlaya7'!h+v-5qMg=t|cd,U#5AAaa5Abb{S@52B5@a[@52B5Gx[iXueu;d<#`a(!/549C;ag>23ExY5@Dah89b^~689Jv)!~2b[~1Lv'w(%*!a#bX|aPrmawRe]keu7uhv-q6rxu,q`xTo]/a5aU!bNaDXbi!b-!ao!b<bwA!#5@B932:aV2G|:d-)Y#hJrL>RhG<7@C5<H|_=Cau:5aj5@B932:bJ|ng>vIbs)#?C2F|9jPv0w.vISh-MKvUaz(.!9ABbb|[5;5<H|Eg>unwfh;9:4E|YjQsBt|vjx'hYq3!(?C2F|J:2<BaY?C2F|GOu!5x,g|p{ah!-(?C2F|c9:4E|OjXuvvNr}:Rh&i[w*t|cd+U#jJvsu)vsSn~Mkfrmu9p}u7vwv]So!McW#Xa!ax5@A5aY:5;5<H|>kJv~vYrquJu3x4ib#T)2@SmZM?C2F|Bj:rmu9@xPhI(a*a#U#`a3-5Abb|L~@:RhK9:4E|0@52B5G|#C::aY?C2F|-:2<BaY?C2F|.5Jvk!a)javYrquJu3x4ia#T)2@SmYM?C2F|HAxPhH(!a#U#`a*-5Abb|4~@:RhJ9:4E|R@52B5G|F:2<BaY?C2F|Sc^#Xa2j=Qq5CJvB!-g<v{z;hhM?C2F|Zi[vrv{z;hiM?C2F|XKsA>!a)-g<v{z;h[eb?C2F|]i[vrv{z;h]eb?C2F|^iZu.vix,hZq3ah!.(?C2F|QOu!5ShXM:2<BaY?C2F|P", 13_494, 2713, 49, 25, 61);
 //# sourceMappingURL=decode-data-html.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/htmlparser2/dist/Tokenizer.js
+;// CONCATENATED MODULE: ./node_modules/htmlparser2/dist/Tokenizer.js
 
 var Tokenizer_CharCodes;
 (function (CharCodes) {
@@ -120633,7 +121477,7 @@ class Tokenizer {
         this.xmlMode = xmlMode;
         this.decodeEntities = decodeEntities;
         this.recognizeSelfClosing = recognizeSelfClosing;
-        this.entityDecoder = new EntityDecoder(xmlMode ? decode_data_xml_xmlDecodeTree : decode_data_html_htmlDecodeTree, (cp, consumed) => this.emitCodePoint(cp, consumed));
+        this.entityDecoder = new EntityDecoder(xmlMode ? xmlDecodeTree : decode_data_html_htmlDecodeTree, (cp, consumed) => this.emitCodePoint(cp, consumed));
     }
     reset() {
         this.state = State.Text;
@@ -121523,7 +122367,7 @@ class Tokenizer {
     }
 }
 //# sourceMappingURL=Tokenizer.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/htmlparser2/dist/Parser.js
+;// CONCATENATED MODULE: ./node_modules/htmlparser2/dist/Parser.js
 const { fromCodePoint } = String;
 
 const formTags = new Set([
@@ -122168,7 +123012,7 @@ class Parser {
     }
 }
 //# sourceMappingURL=Parser.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domelementtype/dist/index.js
+;// CONCATENATED MODULE: ./node_modules/domelementtype/dist/index.js
 /** Types of elements found in htmlparser2's DOM */
 var ElementType;
 (function (ElementType) {
@@ -122230,7 +123074,7 @@ const CDATA = ElementType.CDATA;
 // eslint-disable-next-line prefer-destructuring
 const Doctype = ElementType.Doctype;
 
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domhandler/dist/node.js
+;// CONCATENATED MODULE: ./node_modules/domhandler/dist/node.js
 
 /**
  * This object will be used as the prototype for Nodes when creating a
@@ -122591,7 +123435,7 @@ function cloneChildren(childs) {
     return children;
 }
 
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domhandler/dist/index.js
+;// CONCATENATED MODULE: ./node_modules/domhandler/dist/index.js
 
 
 
@@ -122748,7 +123592,7 @@ class DomHandler {
 }
 /* harmony default export */ const dist = ((/* unused pure expression or super */ null && (DomHandler)));
 
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domutils/dist/querying.js
+;// CONCATENATED MODULE: ./node_modules/domutils/dist/querying.js
 
 /**
  * Search a node and its children for nodes passing a test function. If `node` is not an array, it will be wrapped in one.
@@ -122878,7 +123722,7 @@ function findAll(test, nodes) {
     }
 }
 //# sourceMappingURL=querying.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domutils/dist/legacy.js
+;// CONCATENATED MODULE: ./node_modules/domutils/dist/legacy.js
 
 
 /**
@@ -123031,50 +123875,93 @@ function getElementsByTagType(type, nodes, recurse = true, limit = Number.POSITI
     return filter(Checks["tag_type"](type), nodes, recurse, limit);
 }
 //# sourceMappingURL=legacy.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/entities/dist/escape.js
-const xmlCodeMap = new Map([
-    [34, "&quot;"],
-    [38, "&amp;"],
-    [39, "&apos;"],
-    [60, "&lt;"],
-    [62, "&gt;"],
-]);
-// For compatibility with node < 4, we wrap `codePointAt`
+;// CONCATENATED MODULE: ./node_modules/entities/dist/escape.js
+/**
+ * Get the named reference for an XML special character or U+00A0.
+ * @param char Code unit matched by one of the escape regexes.
+ */
+function getEscape(char) {
+    return char === 34
+        ? "&quot;"
+        : char === 38
+            ? "&amp;"
+            : char === 39
+                ? "&apos;"
+                : char === 60
+                    ? "&lt;"
+                    : char === 62
+                        ? "&gt;"
+                        : "&nbsp;";
+}
 /**
  * Read a code point at a given index.
- * @param input Input string to encode or decode.
+ * @param input String to read the code point from.
  * @param index Current read position in the input string.
+ * @returns The code point at `index`, or `undefined` if `index` is out of range.
+ * @deprecated Use `String.prototype.codePointAt` directly instead; this export
+ *   will be removed in the next major.
  */
-const getCodePoint = typeof String.prototype.codePointAt === "function"
-    ? (input, index) => input.codePointAt(index)
-    : // http://mathiasbynens.be/notes/javascript-encoding#surrogate-formulae
-        (c, index) => (c.charCodeAt(index) & 0xfc_00) === 0xd8_00
-            ? (c.charCodeAt(index) - 0xd8_00) * 0x4_00 +
-                c.charCodeAt(index + 1) -
-                0xdc_00 +
-                0x1_00_00
-            : c.charCodeAt(index);
+const getCodePoint = (input, index) => input.codePointAt(index);
 /**
  * Bitset for ASCII characters that need to be escaped in XML.
  */
 const XML_BITSET_VALUE = 0x50_00_00_c4; // 32..63 -> 34 ("),38 (&),39 ('),60 (<),62 (>)
 /**
+ * Matches exactly the characters `encodeXML` escapes: the five XML special
+ * characters plus every non-ASCII code unit (lone surrogates included — no
+ * `u` flag). Kept in sync with `XML_BITSET_VALUE`.
+ *
+ * Shared with `encodeNonAsciiHTML` in `encode.ts`. Because the regex is
+ * stateful (`g` flag), every call site must set `lastIndex` before use.
+ */
+// eslint-disable-next-line unicorn/prefer-unicode-code-point-escapes -- the `\u{...}` form requires the `u` flag, which we deliberately omit so lone surrogates match by code unit
+const xmlEncodeRegex = /["&'<>\u0080-\uFFFF]/g;
+/**
+ * Whether `code` (a UTF-16 code unit) is escaped by {@link encodeXML}: a
+ * non-ASCII unit, or one of the five XML specials flagged in
+ * `XML_BITSET_VALUE` (which is only meaningful for code units 32-63).
+ * @param code Code unit to test.
+ */
+function isXmlEscapable(code) {
+    return (code >= 0x80 ||
+        (code >= 32 && code < 64 && ((XML_BITSET_VALUE >>> code) & 1) === 1));
+}
+/**
  * Encodes all non-ASCII characters, as well as characters not valid in XML
- * documents using XML entities. Uses a fast bitset scan instead of RegExp.
+ * documents using XML entities.
  *
  * If a character has no equivalent entity, a numeric hexadecimal reference
  * (eg. `&#xfc;`) will be used.
- * @param input Input string to encode or decode.
+ * @param input Input string to encode.
  */
 function encodeXML(input) {
+    const { length } = input;
     let out;
     let last = 0;
-    const { length } = input;
-    for (let index = 0; index < length; index++) {
+    let index = 0;
+    while (index < length) {
         const char = input.charCodeAt(index);
-        // Check for ASCII chars that don't need escaping
-        if (char < 0x80 &&
-            (((XML_BITSET_VALUE >>> char) & 1) === 0 || char >= 64 || char < 32)) {
+        /*
+         * Find the next character to escape: scan a short window inline
+         * (escapable characters cluster in markup-heavy input), then fall
+         * back to the regex, which skips clean spans in native code.
+         */
+        if (!isXmlEscapable(char)) {
+            const bound = Math.min(index + 32, length);
+            let next = index + 1;
+            while (next < bound && !isXmlEscapable(input.charCodeAt(next))) {
+                next++;
+            }
+            if (next < bound) {
+                index = next;
+                continue;
+            }
+            if (next >= length)
+                break;
+            xmlEncodeRegex.lastIndex = next;
+            if (!xmlEncodeRegex.test(input))
+                break;
+            index = xmlEncodeRegex.lastIndex - 1;
             continue;
         }
         if (out === undefined)
@@ -123083,16 +123970,16 @@ function encodeXML(input) {
             out += input.substring(last, index);
         if (char < 64) {
             // Known replacement
-            out += xmlCodeMap.get(char);
-            last = index + 1;
+            out += getEscape(char);
+            last = index += 1;
             continue;
         }
         // Non-ASCII: encode as numeric entity (handle surrogate pair)
-        const cp = getCodePoint(input, index);
+        const cp = input.codePointAt(index);
         out += `&#x${cp.toString(16)};`;
         if (cp !== char)
             index++; // Skip trailing surrogate
-        last = index + 1;
+        last = index += 1;
     }
     if (out === undefined)
         return input;
@@ -123110,61 +123997,58 @@ function encodeXML(input) {
  */
 const escape_escape = (/* unused pure expression or super */ null && (encodeXML));
 /**
- * Creates a function that escapes all characters matched by the given regular
- * expression using the given map of characters to escape to their entities.
- * @param regex Regular expression to match characters to escape.
- * @param map Map of characters to escape to their entities.
- * @returns Function that escapes all characters matched by the given regular
- * expression using the given map of characters to escape to their entities.
+ * Escape `data` using `re`, mapping each matched character to its entity.
+ * Every match is one UTF-16 code unit, so its index is `lastIndex - 1`.
+ * @param re Global regex matching exactly the characters to escape
+ *   (`"`, `&`, `'`, `<`, `>`, `\u00A0` at most).
+ * @param data String to escape.
  */
-function getEscaper(regex, map) {
-    return function escape(data) {
-        let match;
-        let lastIndex = 0;
-        let result = "";
-        while ((match = regex.exec(data))) {
-            if (lastIndex !== match.index) {
-                result += data.substring(lastIndex, match.index);
-            }
-            // We know that this character will be in the map.
-            result += map.get(match[0].charCodeAt(0));
-            // Every match will be of length 1
-            lastIndex = match.index + 1;
-        }
-        return result + data.substring(lastIndex);
-    };
+function escapeWithRegex(re, data) {
+    re.lastIndex = 0;
+    if (!re.test(data))
+        return data;
+    let out = "";
+    let last = 0;
+    do {
+        const index = re.lastIndex - 1;
+        if (last !== index)
+            out += data.substring(last, index);
+        const char = data.charCodeAt(index);
+        out += getEscape(char);
+        last = index + 1;
+    } while (re.test(data));
+    return out + data.substring(last);
 }
+const xmlEscapeRegex = /["&'<>]/g;
 /**
  * Encodes all characters not valid in XML documents using XML entities.
  *
  * Note that the output will be character-set dependent.
  * @param data String to escape.
  */
-const escapeUTF8 = /* #__PURE__ */ (/* unused pure expression or super */ null && (getEscaper(/["&'<>]/g, xmlCodeMap)));
+function escapeUTF8(data) {
+    return escapeWithRegex(xmlEscapeRegex, data);
+}
+const attributeEscapeRegex = /["&\u{A0}]/gu;
 /**
  * Encodes all characters that have to be escaped in HTML attributes,
  * following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
  * @param data String to escape.
  */
-const escapeAttribute = 
-/* #__PURE__ */ getEscaper(/["&\u00A0]/g, new Map([
-    [34, "&quot;"],
-    [38, "&amp;"],
-    [160, "&nbsp;"],
-]));
+function escapeAttribute(data) {
+    return escapeWithRegex(attributeEscapeRegex, data);
+}
+const textEscapeRegex = /[&<>\u{A0}]/gu;
 /**
  * Encodes all characters that have to be escaped in HTML text,
  * following {@link https://html.spec.whatwg.org/multipage/parsing.html#escapingString}.
  * @param data String to escape.
  */
-const escapeText = /* #__PURE__ */ getEscaper(/[&<>\u00A0]/g, new Map([
-    [38, "&amp;"],
-    [60, "&lt;"],
-    [62, "&gt;"],
-    [160, "&nbsp;"],
-]));
+function escapeText(data) {
+    return escapeWithRegex(textEscapeRegex, data);
+}
 //# sourceMappingURL=escape.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/dom-serializer/dist/foreign-names.js
+;// CONCATENATED MODULE: ./node_modules/dom-serializer/dist/foreign-names.js
 /**
  * Mixed-case SVG and MathML element names recognized in foreign content.
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
@@ -123180,7 +124064,7 @@ const attributeNames = new Map("definitionURL attributeName attributeType baseFr
     .split(" ")
     .map((name) => [name.toLowerCase(), name]));
 //# sourceMappingURL=foreign-names.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/dom-serializer/dist/index.js
+;// CONCATENATED MODULE: ./node_modules/dom-serializer/dist/index.js
 
 
 
@@ -123354,7 +124238,7 @@ function formatAttributes(attributes, options, xmlMode) {
     return result;
 }
 //# sourceMappingURL=index.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domutils/dist/stringify.js
+;// CONCATENATED MODULE: ./node_modules/domutils/dist/stringify.js
 
 
 
@@ -123436,7 +124320,7 @@ function innerText(node) {
     return "";
 }
 //# sourceMappingURL=stringify.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domutils/dist/feeds.js
+;// CONCATENATED MODULE: ./node_modules/domutils/dist/feeds.js
 
 
 /**
@@ -123617,7 +124501,7 @@ function isValidFeed(value) {
     return value === "rss" || value === "feed" || value === "rdf:RDF";
 }
 //# sourceMappingURL=feeds.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domutils/dist/helpers.js
+;// CONCATENATED MODULE: ./node_modules/domutils/dist/helpers.js
 
 /**
  * Given an array of nodes, remove any member that is contained by another
@@ -123754,7 +124638,7 @@ function uniqueSort(nodes) {
     return nodes;
 }
 //# sourceMappingURL=helpers.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domutils/dist/manipulation.js
+;// CONCATENATED MODULE: ./node_modules/domutils/dist/manipulation.js
 /**
  * Remove an element from the dom
  *
@@ -123893,7 +124777,7 @@ function prepend(element, previous) {
     element.prev = previous;
 }
 //# sourceMappingURL=manipulation.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domutils/dist/traversal.js
+;// CONCATENATED MODULE: ./node_modules/domutils/dist/traversal.js
 
 /**
  * Get a node's children.
@@ -123999,7 +124883,7 @@ function prevElementSibling(element) {
     return prev;
 }
 //# sourceMappingURL=traversal.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/domutils/dist/index.js
+;// CONCATENATED MODULE: ./node_modules/domutils/dist/index.js
 
 
 
@@ -124008,7 +124892,7 @@ function prevElementSibling(element) {
 
 
 //# sourceMappingURL=index.js.map
-;// CONCATENATED MODULE: ./node_modules/sanitize-html/node_modules/htmlparser2/dist/index.js
+;// CONCATENATED MODULE: ./node_modules/htmlparser2/dist/index.js
 
 
 
@@ -131898,7 +132782,7 @@ Browser.type = 'languageDetector';
 
 
 ;// CONCATENATED MODULE: ./src/app/ui/locales/en.json
-const en_namespaceObject = /*#__PURE__*/JSON.parse('{"app.author":"Developed by","app.community":"Community","app.community.bluesky":"Bluesky","app.community.forum":"Forum","app.community.forumTag":"Forum tag","app.community.githubDiscussions":"GitHub Discussions","app.community.issueTracker":"Issues","app.community.lemmy":"Lemmy","app.community.mastodon":"Mastodon","app.community.matrix":"Matrix room","app.community.reddit":"Reddit","app.community.slack":"Slack","app.community.telegram":"Telegram group","app.contribute":"Contribute","app.contribute.activity.connect.bluesky":"Join on Bluesky","app.contribute.activity.connect.description":"Get in touch with the {{app}} community, discuss and support other users","app.contribute.activity.connect.forum":"Join on the forum","app.contribute.activity.connect.forumTag":"Check out the discussions about {{app}} on the OSM Community Forum","app.contribute.activity.connect.gitHubDiscussions":"Join GitHub Discussions","app.contribute.activity.connect.hint":"No social media channels are documented in the sources.","app.contribute.activity.connect.lemmy":"Join on Lemmy","app.contribute.activity.connect.mastodon":"Join on Mastodon","app.contribute.activity.connect.matrix":"Join on Matrix","app.contribute.activity.connect.reddit":"Join on Reddit","app.contribute.activity.connect.slack":"Join on Slack","app.contribute.activity.connect.telegram":"Join on Telegram","app.contribute.activity.connect.title":"Connect & Help other","app.contribute.activity.contributeCode.description":"Develop new features, help fix bugs, and review code","app.contribute.activity.contributeCode.hint":"There is no link to the source code documented in the wikis.","app.contribute.activity.contributeCode.title":"Get involved into coding","app.contribute.activity.contributeMapData.description":"Add info about points of interest or other map data used by {{app}} to OSM","app.contribute.activity.contributeMapData.title":"Contribute map data","app.contribute.activity.contributeTranslation.description":"Add translations to make {{app}} accessible for more people around the world","app.contribute.activity.contributeTranslation.hint":"There is no link documented in the wikis that shows where you can contribute translations.","app.contribute.activity.contributeTranslation.title":"Translate text","app.contribute.activity.donate.description":"Donate to {{app}} to support this project","app.contribute.activity.donate.hint":"No funding links are documented in the sources or they are not verified.","app.contribute.activity.donate.title":"Donate money","app.contribute.activity.editInformation.description":"Edit the details about {{app}} in the source wikis","app.contribute.activity.editInformation.osmWiki":"OpenStreetMap Wiki","app.contribute.activity.editInformation.title":"Edit / Update Information","app.contribute.activity.editInformation.wikidata":"Wikidata","app.contribute.activity.getIt.description":"Find the best way to use {{app}} on your device.","app.contribute.activity.getIt.title":"Get the app","app.contribute.activity.rateAndReview.appleAppStore":"Rate on Apple App Store","app.contribute.activity.rateAndReview.asin":"Rate on Amazon AppStore","app.contribute.activity.rateAndReview.codeberg":"Give a star on Codeberg","app.contribute.activity.rateAndReview.description":"Rate and / or review {{app}} in the app stores","app.contribute.activity.rateAndReview.github":"Give a star on GitHub","app.contribute.activity.rateAndReview.gitlab":"Give a star on GitLab","app.contribute.activity.rateAndReview.googlePlay":"Rate on Google Play","app.contribute.activity.rateAndReview.hint":"No AppStore with review or code repository is documented in the wikis.","app.contribute.activity.rateAndReview.huaweiAppGallery":"Rate in HUAWEI AppGallery","app.contribute.activity.rateAndReview.title":"Rate and review","app.contribute.activity.reportBugs.description":"Report bugs, discuss ideas, and propose features for {{app}}","app.contribute.activity.reportBugs.hint":"No link to issue tracker is documented in the sources.","app.contribute.activity.reportBugs.title":"Report bugs","app.contribute.activity.share.bluesky":"Share on Bluesky","app.contribute.activity.share.copied":"Copied!","app.contribute.activity.share.copy":"Copy to clipboard","app.contribute.activity.share.description":"Share {{app}} on your social networks","app.contribute.activity.share.fediverse":"Share on Fediverse","app.contribute.activity.share.mastodon":"Toot on Mastodon","app.contribute.activity.share.more":"More options","app.contribute.activity.share.reddit":"Share on Reddit","app.contribute.activity.share.telegram":"Share via Telegram","app.contribute.activity.share.textToShare":"Have you heard of the {{name}} app yet? {{-description}}\\nI think OpenStreetMap is awesome! Check out the app in the OSM Apps Catalog: {{-link}}","app.contribute.activity.share.title":"Spread the word","app.contribute.app.editInformation.wikiOsm.create":"Create a page for {{app}}","app.contribute.app.editInformation.wikiOsm.edit":"Edit \\"{{name}}\\" page","app.contribute.app.editInformation.wikidata.create":"Create item","app.contribute.app.editInformation.wikidata.edit":"Edit item","app.contribute.app.editInformation.wikidata.search":"Start a search to check that {{app}} doesn\'t already exists","app.contribute.app.spendTime":"Support {{app}}","app.contribute.appDevelopment":"App development","app.contribute.community":"Community","app.contribute.hint":"Why can\'t contributions be made?","app.contribute.osm.spendMoney":"Donate to OpenStreetMap","app.contribute.osm.spendTime":"Contribute to OpenStreetMap","app.contribute.toCommunity":"To Community","app.contribute.toCommunity.welcome":"Welcome new users","app.contribute.toData":"To OSM data","app.contribute.toData.edit":"Edit map data","app.contribute.toData.qa":"Perform quality assurance","app.contribute.toData.review":"Review edits","app.contribute.toData.tracks":"Record & share tracks","app.contribute.toSoftware":"To software","app.contribute.toSoftware.develop":"Develop code","app.contribute.toSoftware.discuss":"Discuss & share ideas","app.contribute.toSoftware.document":"Improve the documentation","app.contribute.toSoftware.test":"Test & provide feedback","app.contribute.toSoftware.translate":"Help translate","app.coverage":"Coverage","app.download.android":"For Android","app.download.button":"Get the app","app.download.downloadSlide.description":"Choose how to continue","app.download.forYourDevice":"for your device","app.download.fromCodeRepository":"Visit the code repository for more information about {{app}} and how to use it with <platforms/>. You may need some technical knowledge to use the app from source code.","app.download.fromCodeRepositoryWithoutPlatform":"Visit the code repository for more information about {{app}} and how to use it. You may need some technical knowledge to use the app from source code.","app.download.ios":"For iPhone & iPad","app.download.libreSoftwareNeedsSupport":"{{app}} is free and open-source software, built and maintained by contributors.\\nKeeping the project running takes time, effort and resources.\\n\\nIf you enjoy using {{app}}, perhaps there\'s a way you\'d like to contribute to its future.","app.download.libreSoftwareNeedsSupport.title":"Support {{app}}","app.download.macos":"For MacOS","app.download.osmNeedsSupport":"{{app}} uses map data from OpenStreetMap, a project created and maintained by a global community of contributors.\\nThe map data is freely available to use. Keeping it useful and up to date takes ongoing effort, from mapping and coding to maintaining the infrastructure.\\n\\nIf you find the map data useful, perhaps there\'s a way you\'d like to support OpenStreetMap.","app.download.osmNeedsSupport.title":"Support OpenStreetMap","app.download.skipButton":"Continue to Download/Visit","app.download.visitWebApp":"Visit the official website for more information about {{app}} and to get to the <strong>Web App</strong>.","app.download.visitWebsite":"Visit the official website for more information about {{app}} and how to use it with <platforms/>.","app.download.windows":"For Windows","app.getInvolved":"Get involved","app.helpTranslate":"Help improve the translation","app.helpTranslate.hint.label":"Why help with translation?","app.helpTranslate.hint.text":"Even small improvements can help make the app easier to understand and more accessible for everyone.\\nIn most cases, this can be done without much technical knowledge.","app.helpTranslateTo":"Help improve the English translation","app.imageAlt":"Image from {{name}}","app.inUserLanguage":"{{language}} and {{numberOfLanguages}} more","app.install.appleStore":"Apple App Store","app.install.asin":"Amazon Appstore","app.install.fDroid":"F-Droid","app.install.googlePlay":"Google Play","app.install.huaweiAppGallery":"Huawei App Gallery","app.install.microsoftApp":"Microsoft Store","app.install.obtainium":"Obtainium","app.install.qrCode":"Scan with your Phone","app.install.website":"Visit Official Website","app.keywords":"Keywords","app.languages":"Languages","app.lastRelease":"Last release","app.learnMore":"Learn more at {{website}}","app.license":"License","app.logoAlt":"Logo from {{name}}","app.platforms":"Platforms","app.price":"Price","app.programmingLanguages":"Programmed in","app.screenshotAlt":"Screenshot from {{name}}","app.source":"Source","app.source.description":"Source where this data comes from.","app.source.firstCrawled":"First crawled: {{added}}","app.source.lastChange":"Last change: {{date}}","app.sourceCode":"Code repository","app.tag.attribute.foss":"Free & open-source","app.tag.attribute.free":"Free of charge","app.tag.feature.accessibility-blind":"Accessibility for blinds","app.tag.feature.accessibility-wheelchair":"Accessibility for wheelchairs","app.tag.feature.create-notes":"Create OSM notes","app.tag.feature.edit-map":"Edit OSM data","app.tag.feature.location-search":"Location search","app.tag.feature.navigation":"Navigation","app.tag.feature.offline-edit":"Edit OSM data offline","app.tag.feature.offline-maps":"Offline maps","app.tag.feature.offline-routing":"Calculate route without internet","app.tag.feature.record-track":"Record GPS track","app.tag.feature.routing":"Route planning","app.tag.feature.routing-bike":"Route planning for cycling","app.tag.feature.routing-car":"Route planning for driving","app.tag.feature.routing-foot":"Route planning for walking","app.tag.feature.routing-hike":"Route planning for hiking","app.tag.feature.routing-manual":"Manual route planning","app.tag.feature.routing-motorbike":"Route planning for motorcycling","app.tag.feature.routing-publicTransport":"Route planning for public transport","app.tag.feature.routing-wheelchair":"Route planning for wheelchairs","app.tag.feature.upload-track":"Contribute track to OSM","app.tag.feature.voice-guidance":"Navigation with voice","app.translationStatus":"Translation status","app.unmaintained":"(<icon/> Unmaintained)","app.unmaintained.wiki":"({{icon}} Unmaintained)","app.website":"Website","category.3d":"Viewing the world in 3D","category.3d.description":"{{numberOfApps}} apps that support 3D maps or otherwise display or edit 3D data from OpenStreetMap.","category.all.description":"{{numberOfApps}} apps that use <o>OpenStreetMap</o>.","category.all.description.filtered":"{{numberOfApps}} of {{totalNumberOfApps}} apps that use <o>OpenStreetMap</o>.","category.calcRoute":"Plan a route","category.calcRoute.description":"{{numberOfApps}} apps that support route calculation and trip planning.","category.changeset":"Review edits & Community-Management","category.changeset.description":"{{numberOfApps}} tools for monitoring activities in the OSM database, tracking campaigns (e.g., hashtags), welcoming new mappers.","category.contributePhoto":"Upload photos for mapping","category.contributePhoto.description":"{{numberOfApps}} apps for collecting and contributing street-level images for mapping and other purposes.","category.convert":"Convert & Render","category.convert.description":"{{numberOfApps}} resources for converting and rendering OpenStreetMap related data.","category.country":"Apps for {{country}}","category.country.description":"{{numberOfApps}} apps made for {{country}}.","category.cycling":"Cycling","category.cycling.description":"{{numberOfApps}} apps for a bike ride.","category.diversity":"One world. Many maps.","category.diversity.description":"{{numberOfApps}} themed maps for different ways of life, attitudes and situations.","category.edit":"Improve the map","category.edit.description":"{{numberOfApps}} apps that support adding or editing OpenStreetMap data.","category.focus":"Ongoing projects","category.focus.description":"Discover ten ongoing projects every day. They may be small and not yet very well known. Support them and help spread the word.","category.food":"Find food","category.food.description":"{{numberOfApps}} apps for finding restaurants and other places where you can get tasty food.","category.foss":"Free and opensource","category.foss.description":"{{numberOfApps}} apps or libraries that are available under a license that gives you the right to use, share, modify, and distribute it.","category.hiking":"Hiking","category.hiking.description":"{{numberOfApps}} apps for a mountain adventure.","category.indoor":"Indoor mapping","category.indoor.description":"{{numberOfApps}} apps that showing and or editing indoor data.","category.isochrone":"Isochrone maps","category.isochrone.description":"{{numberOfApps}} apps that support the calculation of reachability maps, e.g., for pedestrians and cyclists.","category.latestUpdates":"Latest updates","category.latestUpdates.description":"{{numberOfApps}} apps sorted by last release date.","category.library":"Packages & libraries","category.library.description":"{{numberOfApps}} resources for working with OpenStreetMap related data.","category.mobile":"Offline use","category.mobile.description":"{{numberOfApps}} apps developed for mobile devices or that support offline use.","category.navigation":"Navi","category.navigation.description":"{{numberOfApps}} apps that support navigation.","category.newAdditions":"New additions","category.newAdditions.description":"The latest discoveries that have been added to the OSM Apps catalog.","category.print":"Print your own map","category.print.description":"{{numberOfApps}} tools for creating a file for a printout.","category.publicTransport":"Traveling by public transport","category.publicTransport.description":"{{numberOfApps}} apps that make traveling by public transport easier.","category.qa":"OpenStreetMap quality assurance","category.qa.description":"{{numberOfApps}} tools for examining OSM data to find errors, inconsistencies, or problematic changes.","category.recentlyViewed":"Recently viewed","category.recentlyViewed.clear":"Clear","category.recentlyViewed.description":"The apps that you have viewed most recently.","category.resolveNotes":"Resolve map notes","category.resolveNotes.description":"{{numberOfApps}} tools to review and resolve map notes submitted by users, helping keep OSM data accurate and up-to-date.","category.showAll":"Show all","category.tourism":"Travel & tourism","category.tourism.description":"{{numberOfApps}} apps for discovering a city or find somewhere to stay for the night.","category.trackRec":"Record and share tours","category.trackRec.description":"{{numberOfApps}} tools for recording GPS tracks, movement data, or field notes for e.g. later mapping.","category.trend":"Trending apps","category.trend.description":"The most-viewed apps of the past seven days.","category.universalMapApps":"Universal map apps","category.universalMapApps.description":"{{numberOfApps}} map apps for discovering interesting places, planning a trip or improving the map.","category.wheelchair":"On the go with a wheelchair or pushchair","category.wheelchair.description":"{{numberOfApps}} apps for finding accessible locations and planning wheelchair-friendly routes. Please note that locations and routes that are accessible to wheelchairs are generally also suitable for pushchairs.","category.winterSport":"Winter sport","category.winterSport.description":"{{numberOfApps}} apps for skiing and other winter sports.","close":"Close","compare":"Compare","compare.group.header.accessibility":"Accessibility","compare.group.header.editing":"Editing","compare.group.header.general":"General","compare.group.header.map":"Map display","compare.group.header.monitoring":"Monitoring","compare.group.header.navigating":"Navigating","compare.group.header.rendering":"Rendering","compare.group.header.routing":"Routing","compare.group.header.tracking":"Tracking","compare.share":"Share in wiki.openstreetmap.org","compare.unknown":"unknown","filter.category.all":"All","filter.category.latest":"Latest","filter.coverage":"Coverage","filter.language":"Language","filter.moreFilters":"Filters","filter.platform":"Platform","filter.preset":"The filter is preset for you:","filter.preview":"The filter is set to:","filter.programmingLanguage":"Programmed in","filter.resetFilters":"Remove preset filters","filter.search":"Search","filter.tag":"Feature","filter.topic":"Topic","filters.morePlatforms":"More platforms","footer.feedback":"Give feedback","footer.github":"GitHub","footer.helpTranslate":"Help translate. Even small improvements can help. No account or technical knowledge is required.","footer.helpTranslate.hint.label":"About translation","footer.helpTranslate.hint.notTranslated":"The catalog interface has not yet been translated into this language. However, some of the app descriptions may have been translated.","footer.helpTranslate.hint.text":"The OSM Apps Catalog interface and the app descriptions are translated by the community.","footer.helpTranslate.hint.translated":"The percentage indicates how much of the catalog\'s user interface has been translated into this language so far. However, the app descriptions are not included.","footer.languageMissingTranslation":"Not available","footer.languagePlaceholder":"Select language","footer.languageSelectTranslationBadgeAlt":"Translation status","footer.privacy":"Privacy","introductionPanel.description":"Here you will find {{numberOfApps}} map apps for every situation: offline hiking, planning bike routes, exploring child-friendly places, finding the nearest toilet...\\nDiscover OpenStreetMap – a collaboratively created map of the world.","introductionPanel.description.whileLoading":"Here you will find map apps for every situation: offline hiking, planning bike routes, exploring child-friendly places, finding the nearest toilet...\\nDiscover OpenStreetMap – a collaboratively created map of the world.","introductionPanel.title":"Welcome to the OSM Apps Catalog","kao":"Android will no longer be free starting in 2027! Many apps in this catalog will run into problems. Learn more: <LearnMoreLink/>","list":"List","list.more":"More","list.moreInfos":"More Information","multilingual":"Multilingual","nav.about":"About","nav.back":"Back","nav.leaveTech":"Leave tech view","nav.search":"Search","nav.tech":"For OSM enthusiasts","nextSlide":"Next slide","noResults":"No results","notFound":"Not found what you\'re looking for?","notFound.desc":"With the following services you can create your own theme maps without any programming knowledge. Perhaps someone has already created the map you are looking for, or you can create your own theme map.","pageNotFound.description":"We couldn\'t find this page. Perhaps the path has changed, or the app you\'re looking for is no longer in the catalog.","pageNotFound.discoverApps":"Discover apps","pageNotFound.feedbackButton":"Or report problem","pageNotFound.search":"Search for an app","pageNotFound.title":"Unfortunately, you can\'t go any further here.","previousSlide":"Previous slide","relatedApps":"{{numberOfApps}} related apps","score.actionsRequired":"Actions required for a higher score","score.category.availabilityAccessibility.hint":"Make the app accessible and available to more people.","score.category.availabilityAccessibility.title":"Availability and Accessibility","score.category.communityChannelsDocumentation.hint":"Help the community understand your app, connect with others, and support each other.","score.category.communityChannelsDocumentation.title":"Community Channels & Documentation","score.category.developmentParticipation.hint":"Invite the community to get involved in development.","score.category.developmentParticipation.title":"Development Involvement","score.category.osmParticipation.hint":"Make contributing to OpenStreetMap easy and inviting.","score.category.osmParticipation.title":"OSM Contribution","score.criteria.accessibilitySupported":"accessibility is supported (e.g. screen reader compatibility or route calculation for wheelchair users)","score.criteria.addingAndEditingPossible":"adding and editing POIs, ways, etc., is possible","score.criteria.communityChannelExists":"a communication channel for the community exists (e.g. forum, Mastodon)","score.criteria.copyleftLicense":"the license is a copyleft license (e.g., GPL, ODbL, MPL, CC)","score.criteria.displaysMaps":"the app displays maps or OSM data","score.criteria.documentationLink":"a documentation link is available","score.criteria.documentedMultiplePlatforms":"the app is documented on multiple platforms (e.g. OSM-Wiki, taginfo, Wikidata)","score.criteria.freeOfCharge":"the app is free of charge","score.criteria.issueTracker":"an issue tracker exists","score.criteria.lastUpdateThreeMonths":"the last update occurred within the last 3 months","score.criteria.lastUpdateYear":"the last update occurred within the last year","score.criteria.multipleLanguages":"the app supports multiple languages (min. 3 languages)","score.criteria.multiplePlatforms":"the app is available on multiple platforms (e.g. Web, Android, iOS)","score.criteria.openSource":"the app is open source","score.criteria.openSourceChannel":"a channel is hosted on open-source platforms (e.g. Matrix)","score.criteria.openSourceStores":"the app is accessible via open-source stores (e.g. F-Droid)","score.criteria.sourceCodeReference":"a reference to the source code is documented","score.criteria.supportsContributions":"the app supports contributions (editing, analyzing, etc.) to OpenStreetMap","score.criteria.tenLanguages":"the app is available in at least 10 languages","score.criteria.translationContributions":"contributions to translations are possible","score.criteria.worldwideData":"the app covers worldwide map data","score.fulfilled":"Fulfilled","score.hint.below2":"We may not yet know enough about {{app}}. Can you help improve the documentation? You can find out how to do this below.","score.hint.below4AndNoneWikiEntry":"We may not yet know enough about {{app}}. Can you help improve the documentation? By creating an item on wikidata for general apps or a page on the OpenStreetMap wiki for apps relevant for the OpenStreetMap community. You can find out how to do this below.","score.hint.libre":"Great app! Many thanks to the maintainers and contributors of {{app}} for their excellent work and for supporting the OpenStreetMap project.","score.hint.proprietary":"Great app! Have there been any considerations to publish {{app}} as open source under a free license? The community could help with feedback, bug fixes, and new ideas. It would also build trust, encourage adoption, and help ensure the project can live on even if the core team can no longer maintain it.","score.isSomethingWrong":"Is something wrong or missing? You can help improve the documentation. Go to the app’s details page and click on \\"{{-editInformationTitle}}\\".","score.learnMore":"Learn more","score.result":"{{description}} ({{points}} points)","score.title":"Open Community Score","score.total":"Total: {{total}} out of 10 points","select.search.noResults":"No results","select.search.placeholder":"Search","share.wiki":"Copied {{group}} table to the clipboard formatted for wiki.openstreetmap.org.","techView.introductionPanel.description":"Here you will find advanced tools and program libraries for working with OpenStreetMap-related data.","techView.introductionPanel.title":"OSM Apps Catalog for enthusiasts and techies","techViewPanel.action":"Switch to the tech view!","techViewPanel.description":"See OpenStreetMap libraries and tools to work with OSM in the tech view.","techViewPanel.title":"Are you an OSM enthusiast or tech-savvy?","toggleTheme.dark":"Dark","toggleTheme.light":"Light","toggleTheme.screenReader":"Toggle theme","toggleTheme.system":"System","wiki.generatedBy":"Generated by OSM Apps Catalog","wiki.generatedByOsmAppsCatalog":"This table was generated by the [{{link}} OSM Apps Catalog] at {{date}}.","wiki.none":"none"}');
+const en_namespaceObject = /*#__PURE__*/JSON.parse('{"app.author":"Developed by","app.community":"Community","app.community.bluesky":"Bluesky","app.community.forum":"Forum","app.community.forumTag":"Forum tag","app.community.githubDiscussions":"GitHub Discussions","app.community.issueTracker":"Issues","app.community.lemmy":"Lemmy","app.community.mastodon":"Mastodon","app.community.matrix":"Matrix room","app.community.reddit":"Reddit","app.community.slack":"Slack","app.community.telegram":"Telegram group","app.contribute":"Contribute","app.contribute.activity.connect.bluesky":"Join on Bluesky","app.contribute.activity.connect.description":"Get in touch with the {{app}} community, discuss and support other users","app.contribute.activity.connect.forum":"Join on the forum","app.contribute.activity.connect.forumTag":"Check out the discussions about {{app}} on the OSM Community Forum","app.contribute.activity.connect.gitHubDiscussions":"Join GitHub Discussions","app.contribute.activity.connect.hint":"No social media channels are documented in the sources.","app.contribute.activity.connect.lemmy":"Join on Lemmy","app.contribute.activity.connect.mastodon":"Join on Mastodon","app.contribute.activity.connect.matrix":"Join on Matrix","app.contribute.activity.connect.reddit":"Join on Reddit","app.contribute.activity.connect.slack":"Join on Slack","app.contribute.activity.connect.telegram":"Join on Telegram","app.contribute.activity.connect.title":"Connect & Help other","app.contribute.activity.contributeCode.description":"Develop new features, help fix bugs, and review code","app.contribute.activity.contributeCode.hint":"There is no link to the source code documented in the wikis.","app.contribute.activity.contributeCode.title":"Get involved into coding","app.contribute.activity.contributeMapData.description":"Add info about points of interest or other map data used by {{app}} to OSM","app.contribute.activity.contributeMapData.title":"Contribute map data","app.contribute.activity.contributeTranslation.description":"Add translations to make {{app}} accessible for more people around the world","app.contribute.activity.contributeTranslation.hint":"There is no link documented in the wikis that shows where you can contribute translations.","app.contribute.activity.contributeTranslation.title":"Translate text","app.contribute.activity.donate.description":"Donate to {{app}} to support this project","app.contribute.activity.donate.hint":"No funding links are documented in the sources or they are not verified.","app.contribute.activity.donate.title":"Donate money","app.contribute.activity.editInformation.description":"Edit the details about {{app}} in the source wikis","app.contribute.activity.editInformation.osmWiki":"OpenStreetMap Wiki","app.contribute.activity.editInformation.title":"Edit / Update Information","app.contribute.activity.editInformation.wikidata":"Wikidata","app.contribute.activity.getIt.description":"Find the best way to use {{app}} on your device.","app.contribute.activity.getIt.title":"Get the app","app.contribute.activity.rateAndReview.appleAppStore":"Rate on Apple App Store","app.contribute.activity.rateAndReview.asin":"Rate on Amazon AppStore","app.contribute.activity.rateAndReview.codeberg":"Give a star on Codeberg","app.contribute.activity.rateAndReview.description":"Rate and / or review {{app}} in the app stores","app.contribute.activity.rateAndReview.github":"Give a star on GitHub","app.contribute.activity.rateAndReview.gitlab":"Give a star on GitLab","app.contribute.activity.rateAndReview.googlePlay":"Rate on Google Play","app.contribute.activity.rateAndReview.hint":"No AppStore with review or code repository is documented in the wikis.","app.contribute.activity.rateAndReview.huaweiAppGallery":"Rate in HUAWEI AppGallery","app.contribute.activity.rateAndReview.title":"Rate and review","app.contribute.activity.reportBugs.description":"Report bugs, discuss ideas, and propose features for {{app}}","app.contribute.activity.reportBugs.hint":"No link to issue tracker is documented in the sources.","app.contribute.activity.reportBugs.title":"Report bugs","app.contribute.activity.share.bluesky":"Share on Bluesky","app.contribute.activity.share.copied":"Copied!","app.contribute.activity.share.copy":"Copy to clipboard","app.contribute.activity.share.description":"Share {{app}} on your social networks","app.contribute.activity.share.fediverse":"Share on Fediverse","app.contribute.activity.share.mastodon":"Toot on Mastodon","app.contribute.activity.share.more":"More options","app.contribute.activity.share.reddit":"Share on Reddit","app.contribute.activity.share.telegram":"Share via Telegram","app.contribute.activity.share.textToShare":"Have you heard of the {{name}} app yet? {{-description}}\\nI think OpenStreetMap is awesome! Check out the app in the OSM Apps Catalog: {{-link}}","app.contribute.activity.share.title":"Spread the word","app.contribute.app.editInformation.wikiOsm.create":"Create a page for {{app}}","app.contribute.app.editInformation.wikiOsm.edit":"Edit \\"{{name}}\\" page","app.contribute.app.editInformation.wikidata.create":"Create item","app.contribute.app.editInformation.wikidata.edit":"Edit item","app.contribute.app.editInformation.wikidata.search":"Start a search to check that {{app}} doesn\'t already exists","app.contribute.app.spendTime":"Support {{app}}","app.contribute.appDevelopment":"App development","app.contribute.community":"Community","app.contribute.hint":"Why can\'t contributions be made?","app.contribute.osm.spendMoney":"Donate to OpenStreetMap","app.contribute.osm.spendTime":"Contribute to OpenStreetMap","app.contribute.toCommunity":"To Community","app.contribute.toCommunity.welcome":"Welcome new users","app.contribute.toData":"To OSM data","app.contribute.toData.edit":"Edit map data","app.contribute.toData.qa":"Perform quality assurance","app.contribute.toData.review":"Review edits","app.contribute.toData.tracks":"Record & share tracks","app.contribute.toSoftware":"To software","app.contribute.toSoftware.develop":"Develop code","app.contribute.toSoftware.discuss":"Discuss & share ideas","app.contribute.toSoftware.document":"Improve the documentation","app.contribute.toSoftware.test":"Test & provide feedback","app.contribute.toSoftware.translate":"Help translate","app.coverage":"Coverage","app.download.android":"For Android","app.download.button":"Get the app","app.download.downloadSlide.description":"Choose how to continue","app.download.forYourDevice":"for your device","app.download.fromCodeRepository":"Visit the code repository for more information about {{app}} and how to use it with <platforms/>. You may need some technical knowledge to use the app from source code.","app.download.fromCodeRepositoryWithoutPlatform":"Visit the code repository for more information about {{app}} and how to use it. You may need some technical knowledge to use the app from source code.","app.download.ios":"For iPhone & iPad","app.download.libreSoftwareNeedsSupport":"{{app}} is free and open-source software, built and maintained by contributors.\\nKeeping the project running takes time, effort and resources.\\n\\nIf you enjoy using {{app}}, perhaps there\'s a way you\'d like to contribute to its future.","app.download.libreSoftwareNeedsSupport.title":"Support {{app}}","app.download.macos":"For MacOS","app.download.osmNeedsSupport":"{{app}} uses map data from OpenStreetMap, a project created and maintained by a global community of contributors.\\nThe map data is freely available to use. Keeping it useful and up to date takes ongoing effort, from mapping and coding to maintaining the infrastructure.\\n\\nIf you find the map data useful, perhaps there\'s a way you\'d like to support OpenStreetMap.","app.download.osmNeedsSupport.title":"Support OpenStreetMap","app.download.skipButton":"Continue to Download/Visit","app.download.visitWebApp":"Visit the official website for more information about {{app}} and to get to the <strong>Web App</strong>.","app.download.visitWebsite":"Visit the official website for more information about {{app}} and how to use it with <platforms/>.","app.download.windows":"For Windows","app.getInvolved":"Get involved","app.helpTranslate":"Help improve the translation","app.helpTranslate.hint.label":"Why help with translation?","app.helpTranslate.hint.text":"Even small improvements can help make the app easier to understand and more accessible for everyone.\\nIn most cases, this can be done without much technical knowledge.","app.helpTranslateTo":"Help improve the English translation","app.imageAlt":"Image from {{name}}","app.inUserLanguage":"{{language}} and {{numberOfLanguages}} more","app.install.appleStore":"Apple App Store","app.install.asin":"Amazon Appstore","app.install.fDroid":"F-Droid","app.install.googlePlay":"Google Play","app.install.huaweiAppGallery":"Huawei App Gallery","app.install.microsoftApp":"Microsoft Store","app.install.obtainium":"Obtainium","app.install.qrCode":"Scan with your Phone","app.install.website":"Visit Official Website","app.keywords":"Keywords","app.languages":"Languages","app.lastRelease":"Last release","app.learnMore":"Learn more at {{website}}","app.license":"License","app.logoAlt":"Logo from {{name}}","app.platforms":"Platforms","app.price":"Price","app.programmingLanguages":"Programmed in","app.screenshotAlt":"Screenshot from {{name}}","app.source":"Source","app.source.description":"Source where this data comes from.","app.source.firstCrawled":"First crawled: {{added}}","app.source.lastChange":"Last change: {{date}}","app.sourceCode":"Code repository","app.tag.attribute.foss":"Free & open-source","app.tag.attribute.free":"Free of charge","app.tag.feature.accessibility-blind":"Accessibility for blinds","app.tag.feature.accessibility-wheelchair":"Accessibility for wheelchairs","app.tag.feature.create-notes":"Create OSM notes","app.tag.feature.edit-map":"Edit OSM data","app.tag.feature.location-search":"Location search","app.tag.feature.navigation":"Navigation","app.tag.feature.offline-edit":"Edit OSM data offline","app.tag.feature.offline-maps":"Offline maps","app.tag.feature.offline-routing":"Calculate route without internet","app.tag.feature.record-track":"Record GPS track","app.tag.feature.routing":"Route planning","app.tag.feature.routing-bike":"Route planning for cycling","app.tag.feature.routing-car":"Route planning for driving","app.tag.feature.routing-foot":"Route planning for walking","app.tag.feature.routing-hike":"Route planning for hiking","app.tag.feature.routing-manual":"Manual route planning","app.tag.feature.routing-motorbike":"Route planning for motorcycling","app.tag.feature.routing-publicTransport":"Route planning for public transport","app.tag.feature.routing-wheelchair":"Route planning for wheelchairs","app.tag.feature.upload-track":"Contribute track to OSM","app.tag.feature.voice-guidance":"Navigation with voice","app.translationStatus":"Translation status","app.unmaintained":"(<icon/> Unmaintained)","app.unmaintained.wiki":"({{icon}} Unmaintained)","app.website":"Website","category.3d":"Viewing the world in 3D","category.3d.description":"{{numberOfApps}} apps that support 3D maps or otherwise display or edit 3D data from OpenStreetMap.","category.all.description":"{{numberOfApps}} apps that use <o>OpenStreetMap</o>.","category.all.description.filtered":"{{numberOfApps}} of {{totalNumberOfApps}} apps that use <o>OpenStreetMap</o>.","category.calcRoute":"Plan a route","category.calcRoute.description":"{{numberOfApps}} apps that support route calculation and trip planning.","category.changeset":"Review edits & Community-Management","category.changeset.description":"{{numberOfApps}} tools for monitoring activities in the OSM database, tracking campaigns (e.g., hashtags), welcoming new mappers.","category.contributePhoto":"Upload photos for mapping","category.contributePhoto.description":"{{numberOfApps}} apps for collecting and contributing street-level images for mapping and other purposes.","category.convert":"Convert & Render","category.convert.description":"{{numberOfApps}} resources for converting and rendering OpenStreetMap related data.","category.country":"Apps for {{country}}","category.country.description":"{{numberOfApps}} apps made for {{country}}.","category.cycling":"Cycling","category.cycling.description":"{{numberOfApps}} apps for a bike ride.","category.diversity":"One world. Many maps.","category.diversity.description":"{{numberOfApps}} themed maps for different ways of life, attitudes and situations.","category.edit":"Improve the map","category.edit.description":"{{numberOfApps}} apps that support adding or editing OpenStreetMap data.","category.focus":"Ongoing projects","category.focus.description":"Discover ten ongoing projects every day. They may be small and not yet very well known. Support them and help spread the word.","category.food":"Find food","category.food.description":"{{numberOfApps}} apps for finding restaurants and other places where you can get tasty food.","category.foss":"Free and opensource","category.foss.description":"{{numberOfApps}} apps or libraries that are available under a license that gives you the right to use, share, modify, and distribute it.","category.hiking":"Hiking","category.hiking.description":"{{numberOfApps}} apps for a mountain adventure.","category.indoor":"Indoor mapping","category.indoor.description":"{{numberOfApps}} apps that showing and or editing indoor data.","category.isochrone":"Isochrone maps","category.isochrone.description":"{{numberOfApps}} apps that support the calculation of reachability maps, e.g., for pedestrians and cyclists.","category.latestUpdates":"Latest updates","category.latestUpdates.description":"{{numberOfApps}} apps sorted by last release date.","category.library":"Packages & libraries","category.library.description":"{{numberOfApps}} resources for working with OpenStreetMap related data.","category.mobile":"Offline use","category.mobile.description":"{{numberOfApps}} apps developed for mobile devices or that support offline use.","category.navigation":"Navi","category.navigation.description":"{{numberOfApps}} apps that support navigation.","category.newAdditions":"New additions","category.newAdditions.description":"The latest discoveries that have been added to the OSM Apps catalog.","category.print":"Print your own map","category.print.description":"{{numberOfApps}} tools for creating a file for a printout.","category.publicTransport":"Traveling by public transport","category.publicTransport.description":"{{numberOfApps}} apps that make traveling by public transport easier.","category.qa":"OpenStreetMap quality assurance","category.qa.description":"{{numberOfApps}} tools for examining OSM data to find errors, inconsistencies, or problematic changes.","category.recentlyViewed":"Recently viewed","category.recentlyViewed.clear":"Clear","category.recentlyViewed.description":"The apps that you have viewed most recently.","category.resolveNotes":"Resolve map notes","category.resolveNotes.description":"{{numberOfApps}} tools to review and resolve map notes submitted by users, helping keep OSM data accurate and up-to-date.","category.showAll":"Show all","category.tourism":"Travel & tourism","category.tourism.description":"{{numberOfApps}} apps for discovering a city or find somewhere to stay for the night.","category.trackRec":"Record and share tours","category.trackRec.description":"{{numberOfApps}} tools for recording GPS tracks, movement data, or field notes for e.g. later mapping.","category.trend":"Trending apps","category.trend.description":"The most-viewed apps of the past seven days.","category.universalMapApps":"Universal map apps","category.universalMapApps.description":"{{numberOfApps}} map apps for discovering interesting places, planning a trip or improving the map.","category.wheelchair":"On the go with a wheelchair or pushchair","category.wheelchair.description":"{{numberOfApps}} apps for finding accessible locations and planning wheelchair-friendly routes. Please note that locations and routes that are accessible to wheelchairs are generally also suitable for pushchairs.","category.winterSport":"Winter sport","category.winterSport.description":"{{numberOfApps}} apps for skiing and other winter sports.","close":"Close","compare":"Compare","compare.group.header.accessibility":"Accessibility","compare.group.header.editing":"Editing","compare.group.header.general":"General","compare.group.header.map":"Map display","compare.group.header.monitoring":"Monitoring","compare.group.header.navigating":"Navigating","compare.group.header.rendering":"Rendering","compare.group.header.routing":"Routing","compare.group.header.tracking":"Tracking","compare.share":"Share in wiki.openstreetmap.org","compare.unknown":"unknown","filter.category.all":"All","filter.category.latest":"Latest","filter.coverage":"Coverage","filter.language":"Language","filter.moreFilters":"Filters","filter.platform":"Platform","filter.preset":"The filter is preset for you:","filter.preview":"The filter is set to:","filter.programmingLanguage":"Programmed in","filter.resetFilters":"Remove preset filters","filter.search":"Search","filter.tag":"Feature","filter.topic":"Topic","filters.morePlatforms":"More platforms","footer.feedback":"Give feedback","footer.github":"GitHub","footer.helpTranslate":"Help translate. Even small improvements can help. No account or technical knowledge is required.","footer.helpTranslate.hint.label":"About translation","footer.helpTranslate.hint.notTranslated":"The catalog interface has not yet been translated into this language. However, some of the app descriptions may have been translated.","footer.helpTranslate.hint.text":"The OSM Apps Catalog interface and the app descriptions are translated by the community.","footer.helpTranslate.hint.translated":"The percentage indicates how much of the catalog\'s user interface has been translated into this language so far. However, the app descriptions are not included.","footer.languageMissingTranslation":"Not available","footer.languagePlaceholder":"Select language","footer.languageSelectTranslationBadgeAlt":"Translation status","footer.privacy":"Privacy","introductionPanel.description":"Here you will find {{numberOfApps}} map apps for every situation: offline hiking, planning bike routes, exploring child-friendly places, finding the nearest toilet...\\nDiscover OpenStreetMap – a collaboratively created map of the world.","introductionPanel.description.whileLoading":"Here you will find map apps for every situation: offline hiking, planning bike routes, exploring child-friendly places, finding the nearest toilet...\\nDiscover OpenStreetMap – a collaboratively created map of the world.","introductionPanel.title":"Welcome to the OSM Apps Catalog","kao":"Android will no longer be free starting in 2027! Many apps in this catalog will run into problems. Learn more: <LearnMoreLink/>","list":"List","list.more":"More","list.moreInfos":"More Information","multilingual":"Multilingual","nav.about":"About","nav.back":"Back","nav.backToTop":"Back to top","nav.leaveTech":"Leave tech view","nav.search":"Search","nav.tech":"For OSM enthusiasts","nextSlide":"Next slide","noResults":"No results","notFound":"Not found what you\'re looking for?","notFound.desc":"With the following services you can create your own theme maps without any programming knowledge. Perhaps someone has already created the map you are looking for, or you can create your own theme map.","pageNotFound.description":"We couldn\'t find this page. Perhaps the path has changed, or the app you\'re looking for is no longer in the catalog.","pageNotFound.discoverApps":"Discover apps","pageNotFound.feedbackButton":"Or report problem","pageNotFound.search":"Search for an app","pageNotFound.title":"Unfortunately, you can\'t go any further here.","previousSlide":"Previous slide","relatedApps":"{{numberOfApps}} related apps","score.actionsRequired":"Actions required for a higher score","score.category.availabilityAccessibility.hint":"Make the app accessible and available to more people.","score.category.availabilityAccessibility.title":"Availability and Accessibility","score.category.communityChannelsDocumentation.hint":"Help the community understand your app, connect with others, and support each other.","score.category.communityChannelsDocumentation.title":"Community Channels & Documentation","score.category.developmentParticipation.hint":"Invite the community to get involved in development.","score.category.developmentParticipation.title":"Development Involvement","score.category.osmParticipation.hint":"Make contributing to OpenStreetMap easy and inviting.","score.category.osmParticipation.title":"OSM Contribution","score.criteria.accessibilitySupported":"accessibility is supported (e.g. screen reader compatibility or route calculation for wheelchair users)","score.criteria.addingAndEditingPossible":"adding and editing POIs, ways, etc., is possible","score.criteria.communityChannelExists":"a communication channel for the community exists (e.g. forum, Mastodon)","score.criteria.copyleftLicense":"the license is a copyleft license (e.g., GPL, ODbL, MPL, CC)","score.criteria.displaysMaps":"the app displays maps or OSM data","score.criteria.documentationLink":"a documentation link is available","score.criteria.documentedMultiplePlatforms":"the app is documented on multiple platforms (e.g. OSM-Wiki, taginfo, Wikidata)","score.criteria.freeOfCharge":"the app is free of charge","score.criteria.issueTracker":"an issue tracker exists","score.criteria.lastUpdateThreeMonths":"the last update occurred within the last 3 months","score.criteria.lastUpdateYear":"the last update occurred within the last year","score.criteria.multipleLanguages":"the app supports multiple languages (min. 3 languages)","score.criteria.multiplePlatforms":"the app is available on multiple platforms (e.g. Web, Android, iOS)","score.criteria.openSource":"the app is open source","score.criteria.openSourceChannel":"a channel is hosted on open-source platforms (e.g. Matrix)","score.criteria.openSourceStores":"the app is accessible via open-source stores (e.g. F-Droid)","score.criteria.sourceCodeReference":"a reference to the source code is documented","score.criteria.supportsContributions":"the app supports contributions (editing, analyzing, etc.) to OpenStreetMap","score.criteria.tenLanguages":"the app is available in at least 10 languages","score.criteria.translationContributions":"contributions to translations are possible","score.criteria.worldwideData":"the app covers worldwide map data","score.fulfilled":"Fulfilled","score.hint.below2":"We may not yet know enough about {{app}}. Can you help improve the documentation? You can find out how to do this below.","score.hint.below4AndNoneWikiEntry":"We may not yet know enough about {{app}}. Can you help improve the documentation? By creating an item on wikidata for general apps or a page on the OpenStreetMap wiki for apps relevant for the OpenStreetMap community. You can find out how to do this below.","score.hint.libre":"Great app! Many thanks to the maintainers and contributors of {{app}} for their excellent work and for supporting the OpenStreetMap project.","score.hint.proprietary":"Great app! Have there been any considerations to publish {{app}} as open source under a free license? The community could help with feedback, bug fixes, and new ideas. It would also build trust, encourage adoption, and help ensure the project can live on even if the core team can no longer maintain it.","score.isSomethingWrong":"Is something wrong or missing? You can help improve the documentation. Go to the app’s details page and click on \\"{{-editInformationTitle}}\\".","score.learnMore":"Learn more","score.result":"{{description}} ({{points}} points)","score.title":"Open Community Score","score.total":"Total: {{total}} out of 10 points","select.search.noResults":"No results","select.search.placeholder":"Search","share.wiki":"Copied {{group}} table to the clipboard formatted for wiki.openstreetmap.org.","techView.introductionPanel.description":"Here you will find advanced tools and program libraries for working with OpenStreetMap-related data.","techView.introductionPanel.title":"OSM Apps Catalog for enthusiasts and techies","techViewPanel.action":"Switch to the tech view!","techViewPanel.description":"See OpenStreetMap libraries and tools to work with OSM in the tech view.","techViewPanel.title":"Are you an OSM enthusiast or tech-savvy?","toggleTheme.dark":"Dark","toggleTheme.light":"Light","toggleTheme.screenReader":"Toggle theme","toggleTheme.system":"System","wiki.generatedBy":"Generated by OSM Apps Catalog","wiki.generatedByOsmAppsCatalog":"This table was generated by the [{{link}} OSM Apps Catalog] at {{date}}.","wiki.none":"none"}');
 ;// CONCATENATED MODULE: ./src/app/ui/locales/ar.json
 const ar_namespaceObject = {};
 ;// CONCATENATED MODULE: ./src/app/ui/locales/bg.json
@@ -140313,7 +141197,7 @@ function routeFactory(domain, language) {
 
 // EXTERNAL MODULE: external "node:stream"
 var external_node_stream_ = __nccwpck_require__(7075);
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/errors.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/errors.js
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /*!
  * Sitemap
@@ -140360,16 +141244,6 @@ class PriorityInvalidError extends Error {
         Error.captureStackTrace(this, PriorityInvalidError);
     }
 }
-/**
- * SitemapIndex target Folder does not exists
- */
-class UndefinedTargetFolder extends Error {
-    constructor(message) {
-        super(message || 'Target folder must exist');
-        this.name = 'UndefinedTargetFolder';
-        Error.captureStackTrace(this, UndefinedTargetFolder);
-    }
-}
 class InvalidVideoFormat extends Error {
     constructor(url) {
         super(`${url} video must include thumbnail_loc, title and description fields for videos`);
@@ -140400,8 +141274,9 @@ class InvalidVideoRating extends Error {
     }
 }
 class InvalidAttrValue extends Error {
-    constructor(key, val, validator) {
-        super('"' +
+    constructor(key, val, validator, url) {
+        super((url ? `${url}: ` : '') +
+            '"' +
             val +
             '" tested against: ' +
             validator +
@@ -140477,6 +141352,23 @@ class InvalidVideoFamilyFriendly extends Error {
         Error.captureStackTrace(this, InvalidVideoFamilyFriendly);
     }
 }
+class InvalidVideoYesNo extends Error {
+    constructor(url, field, value) {
+        super(`${url}: video ${field} must be yes or no, was passed "${value}"`);
+        this.name = 'InvalidVideoYesNo';
+        Error.captureStackTrace(this, InvalidVideoYesNo);
+    }
+}
+/**
+ * An alternate link has no `lang` or `hreflang`
+ */
+class InvalidLinkHreflang extends Error {
+    constructor(url, href, value) {
+        super(`${url}: alternate link to "${href}" needs a lang or hreflang string, was passed "${String(value)}"`);
+        this.name = 'InvalidLinkHreflang';
+        Error.captureStackTrace(this, InvalidLinkHreflang);
+    }
+}
 class InvalidVideoRestriction extends Error {
     constructor(url, code) {
         super(`${url}: video restriction must be one or more two letter country codes. Was passed "${code}"`);
@@ -140521,11 +141413,15 @@ class EmptyStream extends Error {
         Error.captureStackTrace(this, EmptyStream);
     }
 }
+/**
+ * @deprecated No longer thrown: since 10.0.0, `SitemapStream` emits an empty
+ * `<urlset>` when it ends without items. Kept so existing imports still resolve.
+ */
 class EmptySitemap extends Error {
     constructor() {
         super('You ended the stream without writing anything.');
         this.name = 'EmptySitemap';
-        Error.captureStackTrace(this, EmptyStream);
+        Error.captureStackTrace(this, EmptySitemap);
     }
 }
 class errors_InvalidPathError extends Error {
@@ -140542,9 +141438,25 @@ class InvalidHostnameError extends Error {
         Error.captureStackTrace(this, InvalidHostnameError);
     }
 }
+/**
+ * A URL failed validateURL. Extends InvalidHostnameError so existing
+ * `instanceof InvalidHostnameError` checks keep working; the offending value
+ * is truncated so attacker-sized input is not copied into every message.
+ */
+class InvalidURLError extends InvalidHostnameError {
+    constructor(url, reason) {
+        super(url, reason);
+        const shown = typeof url === 'string' && url.length > 100
+            ? `${url.substring(0, 100)}...`
+            : url;
+        this.message = `Invalid URL "${shown}": ${reason}`;
+        this.name = 'InvalidURLError';
+        Error.captureStackTrace(this, InvalidURLError);
+    }
+}
 class errors_InvalidLimitError extends Error {
     constructor(limit) {
-        super(`Invalid limit "${limit}": must be a number between 1 and 50000 (per sitemaps.org spec)`);
+        super(`Invalid limit "${limit}": must be an integer between 1 and 50000 (per sitemaps.org spec)`);
         this.name = 'InvalidLimitError';
         Error.captureStackTrace(this, errors_InvalidLimitError);
     }
@@ -140571,7 +141483,10 @@ class InvalidXMLAttributeNameError extends Error {
     }
 }
 
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/types.js
+// EXTERNAL MODULE: external "node:url"
+var external_node_url_ = __nccwpck_require__(3136);
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/types.js
+
 /**
  * How frequently the page is likely to change. This value provides general
  * information to search engines and may not correlate exactly to how often they crawl the page. Please note that the
@@ -140613,7 +141528,8 @@ var ErrorLevel;
      */
     ErrorLevel["SILENT"] = "silent";
     /**
-     * If an invalid value is encountered, a console.warn will be called with details
+     * If an invalid value is encountered, the stream's `logger` is called with
+     * details (console.warn by default)
      */
     ErrorLevel["WARN"] = "warn";
     /**
@@ -140679,12 +141595,13 @@ var IndexTagNames;
     IndexTagNames["lastmod"] = "lastmod";
 })(IndexTagNames || (IndexTagNames = {}));
 
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/sitemap-xml.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/sitemap-xml.js
 /*!
  * Sitemap
  * Copyright(c) 2011 Eugene Kalinin
  * MIT Licensed
  */
+
 
 /**
  * Regular expression matching invalid XML 1.0 Unicode characters that must be removed.
@@ -140862,219 +141779,15 @@ function sitemap_xml_element(nodeName, attrs, innerText) {
     }
 }
 
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/sitemap-item-stream.js
-
-
-
-
-/**
- * Builds an attributes object for XML elements from configuration object
- * Extracts attributes based on colon-delimited keys (e.g., 'price:currency' -> { currency: value })
- *
- * @param conf - Configuration object containing attribute values
- * @param keys - Single key or array of keys in format 'namespace:attribute'
- * @returns Record of attribute names to string values (may contain non-string values from conf)
- * @throws {InvalidAttr} When key format is invalid (must contain exactly one colon)
- *
- * @example
- * attrBuilder({ 'price:currency': 'USD', 'price:type': 'rent' }, ['price:currency', 'price:type'])
- * // Returns: { currency: 'USD', type: 'rent' }
- */
-function attrBuilder(conf, keys) {
-    if (typeof keys === 'string') {
-        keys = [keys];
-    }
-    const iv = {};
-    return keys.reduce((attrs, key) => {
-        if (conf[key] !== undefined) {
-            const keyAr = key.split(':');
-            if (keyAr.length !== 2) {
-                throw new InvalidAttr(key);
-            }
-            attrs[keyAr[1]] = conf[key];
-        }
-        return attrs;
-    }, iv);
-}
-/**
- * Takes a stream of SitemapItemOptions and spits out xml for each
- * @example
- * // writes <url><loc>https://example.com</loc><url><url><loc>https://example.com/2</loc><url>
- * const smis = new SitemapItemStream({level: 'warn'})
- * smis.pipe(writestream)
- * smis.write({url: 'https://example.com', img: [], video: [], links: []})
- * smis.write({url: 'https://example.com/2', img: [], video: [], links: []})
- * smis.end()
- * @param level - Error level
- */
-class SitemapItemStream extends external_node_stream_.Transform {
-    level;
-    constructor(opts = { level: ErrorLevel.WARN }) {
-        opts.objectMode = true;
-        super(opts);
-        this.level = opts.level || ErrorLevel.WARN;
-    }
-    _transform(item, encoding, callback) {
-        this.push(otag(TagNames.url));
-        this.push(sitemap_xml_element(TagNames.loc, item.url));
-        if (item.lastmod) {
-            this.push(sitemap_xml_element(TagNames.lastmod, item.lastmod));
-        }
-        if (item.changefreq) {
-            this.push(sitemap_xml_element(TagNames.changefreq, item.changefreq));
-        }
-        if (item.priority !== undefined && item.priority !== null) {
-            if (item.fullPrecisionPriority) {
-                this.push(sitemap_xml_element(TagNames.priority, item.priority.toString()));
-            }
-            else {
-                this.push(sitemap_xml_element(TagNames.priority, item.priority.toFixed(1)));
-            }
-        }
-        item.video.forEach((video) => {
-            this.push(otag(TagNames['video:video']));
-            this.push(sitemap_xml_element(TagNames['video:thumbnail_loc'], video.thumbnail_loc));
-            this.push(sitemap_xml_element(TagNames['video:title'], video.title));
-            this.push(sitemap_xml_element(TagNames['video:description'], video.description));
-            if (video.content_loc) {
-                this.push(sitemap_xml_element(TagNames['video:content_loc'], video.content_loc));
-            }
-            if (video.player_loc) {
-                this.push(sitemap_xml_element(TagNames['video:player_loc'], attrBuilder(video, [
-                    'player_loc:autoplay',
-                    'player_loc:allow_embed',
-                ]), video.player_loc));
-            }
-            if (video.duration) {
-                this.push(sitemap_xml_element(TagNames['video:duration'], video.duration.toString()));
-            }
-            if (video.expiration_date) {
-                this.push(sitemap_xml_element(TagNames['video:expiration_date'], video.expiration_date));
-            }
-            if (video.rating !== undefined) {
-                this.push(sitemap_xml_element(TagNames['video:rating'], video.rating.toString()));
-            }
-            if (video.view_count !== undefined) {
-                this.push(sitemap_xml_element(TagNames['video:view_count'], String(video.view_count)));
-            }
-            if (video.publication_date) {
-                this.push(sitemap_xml_element(TagNames['video:publication_date'], video.publication_date));
-            }
-            if (video.tag && video.tag.length > 0) {
-                for (const tag of video.tag) {
-                    this.push(sitemap_xml_element(TagNames['video:tag'], tag));
-                }
-            }
-            if (video.category) {
-                this.push(sitemap_xml_element(TagNames['video:category'], video.category));
-            }
-            if (video.family_friendly) {
-                this.push(sitemap_xml_element(TagNames['video:family_friendly'], video.family_friendly));
-            }
-            if (video.restriction) {
-                this.push(sitemap_xml_element(TagNames['video:restriction'], attrBuilder(video, 'restriction:relationship'), video.restriction));
-            }
-            if (video.gallery_loc) {
-                this.push(sitemap_xml_element(TagNames['video:gallery_loc'], attrBuilder(video, 'gallery_loc:title'), video.gallery_loc));
-            }
-            if (video.price) {
-                this.push(sitemap_xml_element(TagNames['video:price'], attrBuilder(video, [
-                    'price:resolution',
-                    'price:currency',
-                    'price:type',
-                ]), video.price));
-            }
-            if (video.requires_subscription) {
-                this.push(sitemap_xml_element(TagNames['video:requires_subscription'], video.requires_subscription));
-            }
-            if (video.uploader) {
-                this.push(sitemap_xml_element(TagNames['video:uploader'], attrBuilder(video, 'uploader:info'), video.uploader));
-            }
-            if (video.platform) {
-                this.push(sitemap_xml_element(TagNames['video:platform'], attrBuilder(video, 'platform:relationship'), video.platform));
-            }
-            if (video.live) {
-                this.push(sitemap_xml_element(TagNames['video:live'], video.live));
-            }
-            if (video.id) {
-                this.push(sitemap_xml_element(TagNames['video:id'], { type: 'url' }, video.id));
-            }
-            this.push(ctag(TagNames['video:video']));
-        });
-        item.links.forEach((link) => {
-            this.push(sitemap_xml_element(TagNames['xhtml:link'], {
-                rel: 'alternate',
-                hreflang: link.lang || link.hreflang,
-                href: link.url,
-            }));
-        });
-        if (item.expires) {
-            this.push(sitemap_xml_element(TagNames.expires, new Date(item.expires).toISOString()));
-        }
-        if (item.androidLink) {
-            this.push(sitemap_xml_element(TagNames['xhtml:link'], {
-                rel: 'alternate',
-                href: item.androidLink,
-            }));
-        }
-        if (item.ampLink) {
-            this.push(sitemap_xml_element(TagNames['xhtml:link'], {
-                rel: 'amphtml',
-                href: item.ampLink,
-            }));
-        }
-        if (item.news) {
-            this.push(otag(TagNames['news:news']));
-            this.push(otag(TagNames['news:publication']));
-            this.push(sitemap_xml_element(TagNames['news:name'], item.news.publication.name));
-            this.push(sitemap_xml_element(TagNames['news:language'], item.news.publication.language));
-            this.push(ctag(TagNames['news:publication']));
-            if (item.news.access) {
-                this.push(sitemap_xml_element(TagNames['news:access'], item.news.access));
-            }
-            if (item.news.genres) {
-                this.push(sitemap_xml_element(TagNames['news:genres'], item.news.genres));
-            }
-            this.push(sitemap_xml_element(TagNames['news:publication_date'], item.news.publication_date));
-            this.push(sitemap_xml_element(TagNames['news:title'], item.news.title));
-            if (item.news.keywords) {
-                this.push(sitemap_xml_element(TagNames['news:keywords'], item.news.keywords));
-            }
-            if (item.news.stock_tickers) {
-                this.push(sitemap_xml_element(TagNames['news:stock_tickers'], item.news.stock_tickers));
-            }
-            this.push(ctag(TagNames['news:news']));
-        }
-        // Image handling
-        item.img.forEach((image) => {
-            this.push(otag(TagNames['image:image']));
-            this.push(sitemap_xml_element(TagNames['image:loc'], image.url));
-            if (image.caption) {
-                this.push(sitemap_xml_element(TagNames['image:caption'], image.caption));
-            }
-            if (image.geoLocation) {
-                this.push(sitemap_xml_element(TagNames['image:geo_location'], image.geoLocation));
-            }
-            if (image.title) {
-                this.push(sitemap_xml_element(TagNames['image:title'], image.title));
-            }
-            if (image.license) {
-                this.push(sitemap_xml_element(TagNames['image:license'], image.license));
-            }
-            this.push(ctag(TagNames['image:image']));
-        });
-        this.push(ctag(TagNames.url));
-        callback();
-    }
-}
-
 ;// CONCATENATED MODULE: external "node:fs"
 const external_node_fs_namespaceObject = require("node:fs");
+;// CONCATENATED MODULE: external "node:path"
+const external_node_path_namespaceObject = require("node:path");
 ;// CONCATENATED MODULE: external "node:readline"
 const external_node_readline_namespaceObject = require("node:readline");
-// EXTERNAL MODULE: external "node:url"
-var external_node_url_ = __nccwpck_require__(3136);
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/constants.js
+// EXTERNAL MODULE: external "node:zlib"
+var external_node_zlib_ = __nccwpck_require__(8522);
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/constants.js
 /*!
  * Sitemap
  * Copyright(c) 2011 Eugene Kalinin
@@ -141102,6 +141815,18 @@ const constants_LIMITS = {
     // Sitemap size limits per sitemaps.org spec
     MIN_SITEMAP_ITEM_LIMIT: 1,
     MAX_SITEMAP_ITEM_LIMIT: 50000,
+    // Priority bounds per sitemaps.org spec
+    MIN_PRIORITY: 0,
+    MAX_PRIORITY: 1,
+    // A priority string normalizeURL converts to a number: plain decimal only,
+    // so hex, binary and exponent forms that Number() accepts stay invalid
+    PRIORITY_STRING_REGEX: /^\s*(?:\d+\.?\d*|\.\d+)\s*$/,
+    // Video value bounds per Google spec
+    MIN_VIDEO_DURATION: 0,
+    MAX_VIDEO_DURATION: 28800, // 8 hours
+    MIN_VIDEO_RATING: 0,
+    MAX_VIDEO_RATING: 5,
+    MIN_VIDEO_VIEW_COUNT: 0,
     // Video field length constraints per Google spec
     MAX_VIDEO_TITLE_LENGTH: 100,
     MAX_VIDEO_DESCRIPTION_LENGTH: 2048,
@@ -141117,33 +141842,73 @@ const constants_LIMITS = {
     MAX_IMAGES_PER_URL: 1000,
     MAX_VIDEOS_PER_URL: 100,
     MAX_LINKS_PER_URL: 100,
-    // Total entries in a sitemap
+    /**
+     * Total entries in a sitemap.
+     * @deprecated Unused; the parsers cap entries at MAX_SITEMAP_ITEM_LIMIT
+     * (same value), overridable with their `maxEntries` option.
+     */
     MAX_URL_ENTRIES: 50000,
     // Date validation - ISO 8601 / W3C format
     ISO_DATE_REGEX: /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d{3})?([+-]\d{2}:\d{2}|Z)?)?$/,
     // Custom namespace limits to prevent DoS
     MAX_CUSTOM_NAMESPACES: 20,
     MAX_NAMESPACE_LENGTH: 512,
+    // Cap on buffered character data per element in the parser, matching sax's
+    // default buffer size. Larger values are dropped to bound memory use.
+    MAX_PARSER_CHAR_DATA_LENGTH: 65536,
     // Cap on stored parser errors to prevent memory DoS (BB-03)
     // Errors beyond this limit are counted in errorCount but not retained as objects
     MAX_PARSER_ERRORS: 100,
 };
 /**
- * Default maximum number of items in each sitemap XML file
- * Set below the max to leave room for URLs added during processing
+ * Default maximum number of items in each sitemap XML file, shared by
+ * SitemapAndIndexStream, simpleSitemapAndIndex and the CLI.
+ * Set below the 50,000 max to leave headroom under the 50MB uncompressed
+ * file-size limit, which entries with images, video or news can approach.
  *
  * @see https://www.sitemaps.org/protocol.html#index
  */
-const DEFAULT_SITEMAP_ITEM_LIMIT = 45000;
+const constants_DEFAULT_SITEMAP_ITEM_LIMIT = 45000;
 
-;// CONCATENATED MODULE: external "node:path"
-const external_node_path_namespaceObject = require("node:path");
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/validation.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/logger.js
+
+/**
+ * The logger streams use when none is given: forwards to the console
+ */
+const defaultLogger = (level, ...message) => console[level](...message);
+const noopLogger = () => undefined;
+/**
+ * An ErrorHandler for validateSMIOptions that throws at ErrorLevel.THROW and
+ * sends warnings to the given logger at ErrorLevel.WARN
+ */
+function loggingErrorHandler(logger) {
+    return (error, level) => {
+        if (level === ErrorLevel.THROW) {
+            throw error;
+        }
+        else if (level === ErrorLevel.WARN) {
+            logger('warn', error.name, error.message);
+        }
+    };
+}
+/**
+ * Pick the logger a stream should use: a no-op when the level is SILENT or the
+ * caller passed `false`, otherwise the caller's logger or the console.
+ */
+function resolveLogger(level, logger) {
+    if (level === ErrorLevel.SILENT || logger === false) {
+        return noopLogger;
+    }
+    return logger ?? defaultLogger;
+}
+
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/validation.js
 /*!
  * Sitemap
  * Copyright(c) 2011 Eugene Kalinin
  * MIT Licensed
  */
+
 
 
 
@@ -141188,7 +141953,55 @@ function isValidChangeFreq(freq) {
  * Type guard to check if a string is a valid yes/no value
  */
 function isValidYesNo(yn) {
-    return /^YES|NO|[Yy]es|[Nn]o$/.test(yn);
+    return /^(?:YES|NO|[Yy]es|[Nn]o)$/.test(yn);
+}
+/**
+ * Checks that a priority is a finite number within sitemaps.org bounds (0–1)
+ */
+function isValidPriority(priority) {
+    return (typeof priority === 'number' &&
+        Number.isFinite(priority) &&
+        priority >= constants_LIMITS.MIN_PRIORITY &&
+        priority <= constants_LIMITS.MAX_PRIORITY);
+}
+/**
+ * Checks that a video duration is a finite number of seconds within Google's
+ * video sitemap bounds (0–28800)
+ */
+function isValidVideoDuration(duration) {
+    return (isFinite(duration) &&
+        duration >= constants_LIMITS.MIN_VIDEO_DURATION &&
+        duration <= constants_LIMITS.MAX_VIDEO_DURATION);
+}
+/**
+ * Checks that a video rating is a finite number within Google's video sitemap
+ * bounds (0–5)
+ */
+function isValidVideoRating(rating) {
+    return (isFinite(rating) &&
+        rating >= constants_LIMITS.MIN_VIDEO_RATING &&
+        rating <= constants_LIMITS.MAX_VIDEO_RATING);
+}
+/**
+ * Checks that a video view count is a finite, non-negative number
+ */
+function isValidVideoViewCount(count) {
+    return isFinite(count) && count >= constants_LIMITS.MIN_VIDEO_VIEW_COUNT;
+}
+/**
+ * Checks that a date string is in ISO 8601 / W3C format
+ */
+function isValidISODate(date) {
+    return constants_LIMITS.ISO_DATE_REGEX.test(date);
+}
+/**
+ * Returns an alternate link's language (`lang`, else `hreflang`), or
+ * `undefined` when neither is a non-empty string. Validation reports such a
+ * link, and the writer drops it.
+ */
+function getLinkHreflang(link) {
+    const hreflang = link.lang || link.hreflang;
+    return typeof hreflang === 'string' && hreflang !== '' ? hreflang : undefined;
 }
 /**
  * Type guard to check if a string is a valid allow/deny value
@@ -141206,24 +142019,39 @@ function isAllowDeny(ad) {
  *
  * @param url - The URL to validate
  * @param paramName - The parameter name for error messages
- * @throws {InvalidHostnameError} If the URL is invalid
+ * @throws {InvalidURLError} If the URL is invalid (a subclass of InvalidHostnameError)
  */
 function validation_validateURL(url, paramName) {
     if (!url || typeof url !== 'string') {
-        throw new InvalidHostnameError(url, `${paramName} must be a non-empty string`);
+        throw new InvalidURLError(url, `${paramName} must be a non-empty string`);
     }
     if (url.length > constants_LIMITS.MAX_URL_LENGTH) {
-        throw new InvalidHostnameError(url, `${paramName} exceeds maximum length of ${constants_LIMITS.MAX_URL_LENGTH} characters`);
+        throw new InvalidURLError(url, `${paramName} exceeds maximum length of ${constants_LIMITS.MAX_URL_LENGTH} characters`);
     }
     if (!constants_LIMITS.URL_PROTOCOL_REGEX.test(url)) {
-        throw new InvalidHostnameError(url, `${paramName} must use http:// or https:// protocol`);
+        throw new InvalidURLError(url, `${paramName} must use http:// or https:// protocol`);
     }
     // Validate URL can be parsed
     try {
         new URL(url);
     }
     catch (err) {
-        throw new InvalidHostnameError(url, `${paramName} is not a valid URL: ${err instanceof Error ? err.message : String(err)}`);
+        throw new InvalidURLError(url, `${paramName} is not a valid URL: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
+/**
+ * Runs validateURL and returns its error message instead of throwing, for
+ * parsers that report invalid values and keep going.
+ *
+ * @returns The validation error message, or undefined if the URL is valid
+ */
+function getURLError(url, paramName) {
+    try {
+        validation_validateURL(url, paramName);
+        return undefined;
+    }
+    catch (error) {
+        return error instanceof Error ? error.message : String(error);
     }
 }
 /**
@@ -141323,6 +142151,14 @@ function validation_validateLimit(limit) {
     }
 }
 /**
+ * Whether `n` is a valid parser entry cap: a non-negative integer, or
+ * `Infinity` for no cap. Unlike validateLimit, 0 and values above the
+ * sitemaps.org limit are allowed.
+ */
+function validation_isValidMaxEntries(n) {
+    return n === Infinity || (Number.isInteger(n) && n >= 0);
+}
+/**
  * Validates that an XSL URL is safe and well-formed
  *
  * Security: This function validates XSL stylesheet URLs to prevent
@@ -141391,32 +142227,18 @@ function validation_validateXSLUrl(xslUrl) {
 /**
  * Internal helper to validate fields against their validators
  */
-function validate(subject, name, url, level) {
+function validate(subject, url, level, errorHandler) {
     Object.keys(subject).forEach((key) => {
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
         const val = subject[key];
         if (validators[key] && !validators[key].test(val)) {
-            if (level === ErrorLevel.THROW) {
-                throw new InvalidAttrValue(key, val, validators[key]);
-            }
-            else {
-                console.warn(`${url}: ${name} key ${key} has invalid value: ${val}`);
-            }
+            errorHandler(new InvalidAttrValue(key, val, validators[key], url), level);
         }
     });
 }
-/**
- * Internal helper to handle errors based on error level
- */
-function handleError(error, level) {
-    if (level === ErrorLevel.THROW) {
-        throw error;
-    }
-    else if (level === ErrorLevel.WARN) {
-        console.warn(error.name, error.message);
-    }
-}
+// Default for direct validateSMIOptions() calls: warn through the console
+const handleError = loggingErrorHandler(defaultLogger);
 /**
  * Verifies all data passed in will comply with sitemap spec.
  * @param conf Options to validate
@@ -141439,10 +142261,17 @@ function validateSMIOptions(conf, level = ErrorLevel.WARN, errorHandler = handle
             errorHandler(new ChangeFreqInvalidError(url, changefreq), level);
         }
     }
-    if (priority) {
-        if (!(priority >= 0.0 && priority <= 1.0)) {
+    if (priority !== undefined && priority !== null) {
+        if (!isValidPriority(priority)) {
             errorHandler(new PriorityInvalidError(url, priority), level);
         }
+    }
+    if (Array.isArray(conf.links)) {
+        conf.links.forEach((link) => {
+            if (getLinkHreflang(link) === undefined) {
+                errorHandler(new InvalidLinkHreflang(url, link.url, link.lang || link.hreflang), level);
+            }
+        });
     }
     if (news) {
         if (news.access &&
@@ -141457,17 +142286,17 @@ function validateSMIOptions(conf, level = ErrorLevel.WARN, errorHandler = handle
             !news.title) {
             errorHandler(new InvalidNewsFormat(url), level);
         }
-        validate(news, 'news', url, level);
-        validate(news.publication, 'publication', url, level);
+        validate(news, url, level, errorHandler);
+        validate(news.publication, url, level, errorHandler);
     }
     if (video) {
         video.forEach((vid) => {
             if (vid.duration !== undefined) {
-                if (vid.duration < 0 || vid.duration > 28800) {
+                if (!isValidVideoDuration(vid.duration)) {
                     errorHandler(new InvalidVideoDuration(url, vid.duration), level);
                 }
             }
-            if (vid.rating !== undefined && (vid.rating < 0 || vid.rating > 5)) {
+            if (vid.rating !== undefined && !isValidVideoRating(vid.rating)) {
                 errorHandler(new InvalidVideoRating(url, vid.title, vid.rating), level);
             }
             if (typeof vid !== 'object' ||
@@ -141483,7 +142312,8 @@ function validateSMIOptions(conf, level = ErrorLevel.WARN, errorHandler = handle
             if (vid.description.length > 2048) {
                 errorHandler(new InvalidVideoDescription(url, vid.description.length), level);
             }
-            if (vid.view_count !== undefined && vid.view_count < 0) {
+            if (vid.view_count !== undefined &&
+                !isValidVideoViewCount(vid.view_count)) {
                 errorHandler(new InvalidVideoViewCount(url, vid.view_count), level);
             }
             if (vid.tag.length > 32) {
@@ -141495,6 +142325,16 @@ function validateSMIOptions(conf, level = ErrorLevel.WARN, errorHandler = handle
             if (vid.family_friendly !== undefined &&
                 !isValidYesNo(vid.family_friendly)) {
                 errorHandler(new InvalidVideoFamilyFriendly(url, vid.family_friendly), level);
+            }
+            for (const field of [
+                'requires_subscription',
+                'live',
+                'player_loc:allow_embed',
+            ]) {
+                const value = vid[field];
+                if (value !== undefined && !isValidYesNo(value)) {
+                    errorHandler(new InvalidVideoYesNo(url, field, value), level);
+                }
             }
             if (vid.restriction) {
                 if (!validators.restriction.test(vid.restriction)) {
@@ -141518,13 +142358,13 @@ function validateSMIOptions(conf, level = ErrorLevel.WARN, errorHandler = handle
                 !validators['price:currency'].test(vid['price:currency'])) {
                 errorHandler(new InvalidVideoPriceCurrency(url, vid['price:currency']), level);
             }
-            validate(vid, 'video', url, level);
+            validate(vid, url, level, errorHandler);
         });
     }
     return conf;
 }
 
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/utils.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/utils.js
 /*!
  * Sitemap
  * Copyright(c) 2011 Eugene Kalinin
@@ -141535,8 +142375,56 @@ function validateSMIOptions(conf, level = ErrorLevel.WARN, errorHandler = handle
 
 
 
-// Re-export validateSMIOptions from validation.ts for backward compatibility
 
+
+
+
+/**
+ * Per ADR 0001, CDATA sections are ordinary character data: wire both the SAX
+ * `text` and `cdata` events to `append`. Character data is joined, trimmed and
+ * handed to `onText` once at the next tag boundary, attributed to the innermost
+ * open element (which is not the last opened tag once a child has closed).
+ * An element whose character data exceeds LIMITS.MAX_PARSER_CHAR_DATA_LENGTH is
+ * dropped and reported through `onOverflow` to bound memory use.
+ */
+function createCharDataBuffer({ onText, onOverflow, }) {
+    let charData = '';
+    let overflow = false;
+    const openTags = [];
+    const flush = () => {
+        const tag = openTags[openTags.length - 1];
+        const text = charData.trim();
+        charData = '';
+        if (overflow) {
+            overflow = false;
+            onOverflow(`character data for ${tag} exceeds max length of ${constants_LIMITS.MAX_PARSER_CHAR_DATA_LENGTH}`);
+        }
+        else if (text) {
+            onText(tag, text);
+        }
+    };
+    return {
+        openTag(name) {
+            flush();
+            openTags.push(name);
+        },
+        append(text) {
+            if (overflow) {
+                return;
+            }
+            if (charData.length + text.length > constants_LIMITS.MAX_PARSER_CHAR_DATA_LENGTH) {
+                overflow = true;
+                charData = '';
+                return;
+            }
+            charData += text;
+        },
+        closeTag() {
+            flush();
+            openTags.pop();
+        },
+    };
+}
 /**
  * Combines multiple streams into one
  * @param streams the streams to combine
@@ -141603,30 +142491,11 @@ function utils_lineSeparatedURLsToSitemapOptions(stream, { isJSON } = {}) {
     }));
 }
 /**
- * Based on lodash's implementation of chunk.
- *
- * Copyright JS Foundation and other contributors <https://js.foundation/>
- *
- * Based on Underscore.js, copyright Jeremy Ashkenas,
- * DocumentCloud and Investigative Reporters & Editors <http://underscorejs.org/>
- *
- * This software consists of voluntary contributions made by many
- * individuals. For exact contribution history, see the revision history
- * available at https://github.com/lodash/lodash
+ * Returns `err` if it is an Error, or wraps it in one, for passing a caught
+ * value to a stream callback
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
-function chunk(array, size = 1) {
-    size = Math.max(Math.trunc(size), 0);
-    const length = array ? array.length : 0;
-    if (!length || size < 1) {
-        return [];
-    }
-    const result = Array(Math.ceil(length / size));
-    let index = 0, resIndex = 0;
-    while (index < length) {
-        result[resIndex++] = array.slice(index, (index += size));
-    }
-    return result;
+function toError(err) {
+    return err instanceof Error ? err : new Error(String(err));
 }
 function boolToYESNO(bool) {
     if (bool === undefined) {
@@ -141636,6 +142505,18 @@ function boolToYESNO(bool) {
         return bool ? EnumYesNo.yes : EnumYesNo.no;
     }
     return bool;
+}
+/**
+ * Converts a numeric string priority, such as `'0.5'`, to a number. Returns
+ * any other value unchanged, for validateSMIOptions to report.
+ */
+function toPriority(priority) {
+    if (typeof priority === 'string' &&
+        constants_LIMITS.PRIORITY_STRING_REGEX.test(priority)) {
+        return Number(priority);
+    }
+    // Not a number: passed through so validation reports it at WARN and THROW
+    return priority;
 }
 /**
  * Converts the passed in sitemap entry into one capable of being consumed by SitemapItem
@@ -141656,8 +142537,11 @@ function normalizeURL(elem, hostname, lastmodDateOnly = false) {
         smi.url = new external_node_url_.URL(elem, hostname).toString();
         return smi;
     }
-    const { url, img, links, video, lastmodfile, lastmodISO, lastmod, ...other } = elem;
+    const { url, img, links, video, lastmodfile, lastmodISO, lastmod, priority, ...other } = elem;
     Object.assign(smi, other);
+    if (priority !== undefined) {
+        smi.priority = toPriority(priority);
+    }
     smi.url = new external_node_url_.URL(url, hostname).toString();
     if (img) {
         // prepend hostname to all image urls
@@ -141746,8 +142630,312 @@ function normalizeURL(elem, hostname, lastmodDateOnly = false) {
     }
     return smi;
 }
+/**
+ * Connects a sitemap to the stream that writes its file, through gzip when
+ * `gzip` is true. Uses `pipeline()`, which destroys every stream when one
+ * fails, so a gzip failure also fails `writeStream`, which
+ * `SitemapAndIndexStream` watches.
+ *
+ * @param onError - Called with the error if the pipeline fails.
+ */
+function pipeSitemapToFile(sitemap, writeStream, gzip, onError) {
+    const streams = gzip
+        ? [sitemap, createGzip(), writeStream]
+        : [sitemap, writeStream];
+    pipeline(streams, (err) => {
+        if (err) {
+            onError(err);
+        }
+    });
+}
+/**
+ * Walks up from `fromDir` to the filesystem root and returns the first path
+ * where `relativePath` exists, or undefined if there is none.
+ *
+ * Used to find files that ship with the package (`package.json`, the schema)
+ * from a module's own directory, whatever the build's output layout.
+ */
+function utils_findUp(relativePath, fromDir) {
+    let dir = fromDir;
+    for (;;) {
+        const candidate = resolve(dir, relativePath);
+        if (existsSync(candidate)) {
+            return candidate;
+        }
+        const parent = dirname(dir);
+        if (parent === dir) {
+            return undefined;
+        }
+        dir = parent;
+    }
+}
+/**
+ * Opens sitemap number `index` as a file, for a `SitemapAndIndexStream`
+ * `getSitemapStream` callback: names it `sitemap-N.xml` (`.xml.gz` when
+ * gzipped), builds its URL, checks the URL before creating the file so a URL
+ * the index would reject leaves no empty file behind, and pipes `sitemap` into
+ * it.
+ *
+ * @returns the `[url, sitemap, writeStream]` tuple `getSitemapStream` returns
+ */
+function utils_openSitemapFile(index, sitemap, { destinationDir, gzip, toURL, urlParamName, onError }) {
+    const fileName = `sitemap-${index}.xml${gzip ? '.gz' : ''}`;
+    const url = toURL(fileName);
+    validateURL(url, urlParamName);
+    const writeStream = createWriteStream(resolve(destinationDir, fileName));
+    // SitemapAndIndexStream watches writeStream; onError reports any failure
+    // that comes after it stopped watching.
+    pipeSitemapToFile(sitemap, writeStream, gzip, onError);
+    return [url, sitemap, writeStream];
+}
+/**
+ * Message text of a caught value, for embedding in a wrapping error's message.
+ * @param err - anything caught by a `catch` clause
+ */
+function utils_errorMessage(err) {
+    return err instanceof Error ? err.message : String(err);
+}
 
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/sitemap-stream.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/sitemap-item-stream.js
+
+
+
+
+
+
+/**
+ * Builds an attributes object for XML elements from configuration object
+ * Extracts attributes based on colon-delimited keys (e.g., 'price:currency' -> { currency: value })
+ *
+ * @param conf - Configuration object containing attribute values
+ * @param keys - Single key or array of keys in format 'namespace:attribute'
+ * @returns Record of attribute names to string values (may contain non-string values from conf)
+ * @throws {InvalidAttr} When key format is invalid (must contain exactly one colon)
+ *
+ * @example
+ * attrBuilder({ 'price:currency': 'USD', 'price:type': 'rent' }, ['price:currency', 'price:type'])
+ * // Returns: { currency: 'USD', type: 'rent' }
+ */
+function attrBuilder(conf, keys) {
+    if (typeof keys === 'string') {
+        keys = [keys];
+    }
+    const iv = {};
+    return keys.reduce((attrs, key) => {
+        if (conf[key] !== undefined) {
+            const keyAr = key.split(':');
+            if (keyAr.length !== 2) {
+                throw new InvalidAttr(key);
+            }
+            attrs[keyAr[1]] = conf[key];
+        }
+        return attrs;
+    }, iv);
+}
+/**
+ * Serializes one normalized sitemap item to its `<url>` element. Throws if
+ * the item can't be written, such as a video attribute that isn't a string.
+ * Drops an alternate link with no `lang` or `hreflang`.
+ *
+ * @param item - A normalized item, as `normalizeURL` returns
+ * @returns The `<url>…</url>` XML for the item
+ */
+function sitemapItemToXML(item) {
+    const parts = [];
+    parts.push(otag(TagNames.url));
+    parts.push(sitemap_xml_element(TagNames.loc, item.url));
+    if (item.lastmod) {
+        parts.push(sitemap_xml_element(TagNames.lastmod, item.lastmod));
+    }
+    if (item.changefreq) {
+        parts.push(sitemap_xml_element(TagNames.changefreq, item.changefreq));
+    }
+    if (item.priority !== undefined && item.priority !== null) {
+        // A non-number reaches here only when validation let it through (WARN
+        // or SILENT), so write it as given, like any other invalid value.
+        if (typeof item.priority !== 'number' || item.fullPrecisionPriority) {
+            parts.push(sitemap_xml_element(TagNames.priority, String(item.priority)));
+        }
+        else {
+            parts.push(sitemap_xml_element(TagNames.priority, item.priority.toFixed(1)));
+        }
+    }
+    item.video.forEach((video) => {
+        parts.push(otag(TagNames['video:video']));
+        parts.push(sitemap_xml_element(TagNames['video:thumbnail_loc'], video.thumbnail_loc));
+        parts.push(sitemap_xml_element(TagNames['video:title'], video.title));
+        parts.push(sitemap_xml_element(TagNames['video:description'], video.description));
+        if (video.content_loc) {
+            parts.push(sitemap_xml_element(TagNames['video:content_loc'], video.content_loc));
+        }
+        if (video.player_loc) {
+            parts.push(sitemap_xml_element(TagNames['video:player_loc'], attrBuilder(video, ['player_loc:autoplay', 'player_loc:allow_embed']), video.player_loc));
+        }
+        if (video.duration) {
+            parts.push(sitemap_xml_element(TagNames['video:duration'], video.duration.toString()));
+        }
+        if (video.expiration_date) {
+            parts.push(sitemap_xml_element(TagNames['video:expiration_date'], video.expiration_date));
+        }
+        if (video.rating !== undefined) {
+            parts.push(sitemap_xml_element(TagNames['video:rating'], video.rating.toString()));
+        }
+        if (video.view_count !== undefined) {
+            parts.push(sitemap_xml_element(TagNames['video:view_count'], String(video.view_count)));
+        }
+        if (video.publication_date) {
+            parts.push(sitemap_xml_element(TagNames['video:publication_date'], video.publication_date));
+        }
+        if (video.tag && video.tag.length > 0) {
+            for (const tag of video.tag) {
+                parts.push(sitemap_xml_element(TagNames['video:tag'], tag));
+            }
+        }
+        if (video.category) {
+            parts.push(sitemap_xml_element(TagNames['video:category'], video.category));
+        }
+        if (video.family_friendly) {
+            parts.push(sitemap_xml_element(TagNames['video:family_friendly'], video.family_friendly));
+        }
+        if (video.restriction) {
+            parts.push(sitemap_xml_element(TagNames['video:restriction'], attrBuilder(video, 'restriction:relationship'), video.restriction));
+        }
+        if (video.gallery_loc) {
+            parts.push(sitemap_xml_element(TagNames['video:gallery_loc'], attrBuilder(video, 'gallery_loc:title'), video.gallery_loc));
+        }
+        if (video.price) {
+            parts.push(sitemap_xml_element(TagNames['video:price'], attrBuilder(video, [
+                'price:resolution',
+                'price:currency',
+                'price:type',
+            ]), video.price));
+        }
+        if (video.requires_subscription) {
+            parts.push(sitemap_xml_element(TagNames['video:requires_subscription'], video.requires_subscription));
+        }
+        if (video.uploader) {
+            parts.push(sitemap_xml_element(TagNames['video:uploader'], attrBuilder(video, 'uploader:info'), video.uploader));
+        }
+        if (video.platform) {
+            parts.push(sitemap_xml_element(TagNames['video:platform'], attrBuilder(video, 'platform:relationship'), video.platform));
+        }
+        if (video.live) {
+            parts.push(sitemap_xml_element(TagNames['video:live'], video.live));
+        }
+        if (video.id) {
+            parts.push(sitemap_xml_element(TagNames['video:id'], { type: 'url' }, video.id));
+        }
+        parts.push(ctag(TagNames['video:video']));
+    });
+    item.links.forEach((link) => {
+        const hreflang = getLinkHreflang(link);
+        // A link with no language reaches here only when validation let it
+        // through (WARN or SILENT). Drop it: written without hreflang, it would
+        // be the androidLink markup and parse back as one.
+        if (hreflang === undefined) {
+            return;
+        }
+        parts.push(sitemap_xml_element(TagNames['xhtml:link'], {
+            rel: 'alternate',
+            hreflang,
+            href: link.url,
+        }));
+    });
+    if (item.expires) {
+        parts.push(sitemap_xml_element(TagNames.expires, new Date(item.expires).toISOString()));
+    }
+    if (item.androidLink) {
+        parts.push(sitemap_xml_element(TagNames['xhtml:link'], {
+            rel: 'alternate',
+            href: item.androidLink,
+        }));
+    }
+    if (item.ampLink) {
+        parts.push(sitemap_xml_element(TagNames['xhtml:link'], {
+            rel: 'amphtml',
+            href: item.ampLink,
+        }));
+    }
+    if (item.news) {
+        parts.push(otag(TagNames['news:news']));
+        parts.push(otag(TagNames['news:publication']));
+        parts.push(sitemap_xml_element(TagNames['news:name'], item.news.publication.name));
+        parts.push(sitemap_xml_element(TagNames['news:language'], item.news.publication.language));
+        parts.push(ctag(TagNames['news:publication']));
+        if (item.news.access) {
+            parts.push(sitemap_xml_element(TagNames['news:access'], item.news.access));
+        }
+        if (item.news.genres) {
+            parts.push(sitemap_xml_element(TagNames['news:genres'], item.news.genres));
+        }
+        parts.push(sitemap_xml_element(TagNames['news:publication_date'], item.news.publication_date));
+        parts.push(sitemap_xml_element(TagNames['news:title'], item.news.title));
+        if (item.news.keywords) {
+            parts.push(sitemap_xml_element(TagNames['news:keywords'], item.news.keywords));
+        }
+        if (item.news.stock_tickers) {
+            parts.push(sitemap_xml_element(TagNames['news:stock_tickers'], item.news.stock_tickers));
+        }
+        parts.push(ctag(TagNames['news:news']));
+    }
+    // Image handling
+    item.img.forEach((image) => {
+        parts.push(otag(TagNames['image:image']));
+        parts.push(sitemap_xml_element(TagNames['image:loc'], image.url));
+        if (image.caption) {
+            parts.push(sitemap_xml_element(TagNames['image:caption'], image.caption));
+        }
+        if (image.geoLocation) {
+            parts.push(sitemap_xml_element(TagNames['image:geo_location'], image.geoLocation));
+        }
+        if (image.title) {
+            parts.push(sitemap_xml_element(TagNames['image:title'], image.title));
+        }
+        if (image.license) {
+            parts.push(sitemap_xml_element(TagNames['image:license'], image.license));
+        }
+        parts.push(ctag(TagNames['image:image']));
+    });
+    parts.push(ctag(TagNames.url));
+    return parts.join('');
+}
+/**
+ * Takes a stream of SitemapItemOptions and spits out xml for each
+ * @example
+ * // writes <url><loc>https://example.com</loc><url><url><loc>https://example.com/2</loc><url>
+ * const smis = new SitemapItemStream({level: 'warn'})
+ * smis.pipe(writestream)
+ * smis.write({url: 'https://example.com', img: [], video: [], links: []})
+ * smis.write({url: 'https://example.com/2', img: [], video: [], links: []})
+ * smis.end()
+ * @param level - Error level
+ */
+class SitemapItemStream extends external_node_stream_.Transform {
+    level;
+    constructor(opts = { level: ErrorLevel.WARN }) {
+        opts.objectMode = true;
+        super(opts);
+        this.level = opts.level || ErrorLevel.WARN;
+    }
+    _transform(item, encoding, callback) {
+        // Report a serialization failure as a stream error. Thrown here, it
+        // would escape write(), and crash the process when the stream is piped.
+        let xml;
+        try {
+            xml = sitemapItemToXML(item);
+        }
+        catch (err) {
+            callback(toError(err));
+            return;
+        }
+        callback(null, xml);
+    }
+}
+
+;// CONCATENATED MODULE: external "node:stream/promises"
+const promises_namespaceObject = require("node:stream/promises");
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/sitemap-stream.js
+
 
 
 
@@ -141875,10 +143063,19 @@ class sitemap_stream_SitemapStream extends external_node_stream_.Transform {
     hostname;
     level;
     hasHeadOutput;
-    xmlNS;
+    xmlns;
     xslUrl;
     errorHandler;
-    smiStream;
+    logger;
+    /**
+     * @deprecated Use `xmlns`
+     */
+    get xmlNS() {
+        return this.xmlns;
+    }
+    set xmlNS(value) {
+        this.xmlns = value;
+    }
     lastmodDateOnly;
     constructor(opts = defaultStreamOpts) {
         opts.objectMode = true;
@@ -141894,33 +143091,51 @@ class sitemap_stream_SitemapStream extends external_node_stream_.Transform {
         this.hasHeadOutput = false;
         this.hostname = opts.hostname;
         this.level = opts.level || ErrorLevel.WARN;
-        this.errorHandler = opts.errorHandler;
-        this.smiStream = new SitemapItemStream({ level: opts.level });
-        this.smiStream.on('data', (data) => this.push(data));
+        // Resolve without the level: `level` is a public field that callers may
+        // change after construction. validateSMIOptions receives the current
+        // level on every item and skips logging at SILENT.
+        this.logger = resolveLogger(ErrorLevel.WARN, opts.logger);
+        // Read this.logger at call time so reassigning it later takes effect
+        this.errorHandler =
+            opts.errorHandler ??
+                loggingErrorHandler((level, ...message) => this.logger(level, ...message));
         this.lastmodDateOnly = opts.lastmodDateOnly || false;
-        this.xmlNS = opts.xmlns || defaultXMLNS;
+        this.xmlns = opts.xmlns || defaultXMLNS;
+        // Fail at construction, like an invalid hostname, rather than on the
+        // first write
+        if (this.xmlns.custom) {
+            validateCustomNamespaces(this.xmlns.custom);
+        }
         this.xslUrl = opts.xslUrl;
     }
     _transform(item, encoding, callback) {
-        if (!this.hasHeadOutput) {
-            this.hasHeadOutput = true;
-            this.push(getURLSetNs(this.xmlNS, this.xslUrl));
+        // Report every failure (an invalid item at ErrorLevel.THROW, an item
+        // normalizeURL rejects, one that can't be serialized) as a stream error.
+        // Thrown here, it would escape write(), and crash the process when the
+        // stream is piped.
+        let xml;
+        try {
+            xml = sitemapItemToXML(validateSMIOptions(normalizeURL(item, this.hostname, this.lastmodDateOnly), this.level, this.errorHandler));
+            if (!this.hasHeadOutput) {
+                this.hasHeadOutput = true;
+                xml = getURLSetNs(this.xmlns, this.xslUrl) + xml;
+            }
         }
-        if (!this.smiStream.write(validateSMIOptions(normalizeURL(item, this.hostname, this.lastmodDateOnly), this.level, this.errorHandler))) {
-            this.smiStream.once('drain', callback);
+        catch (err) {
+            callback(toError(err));
+            return;
         }
-        else {
-            process.nextTick(callback);
-        }
+        callback(null, xml);
     }
     _flush(cb) {
+        // With no items, still emit a well-formed (empty) urlset, as
+        // SitemapIndexStream does for an empty index
         if (!this.hasHeadOutput) {
-            cb(new EmptySitemap());
+            this.hasHeadOutput = true;
+            this.push(getURLSetNs(this.xmlns, this.xslUrl));
         }
-        else {
-            this.push(closetag);
-            cb();
-        }
+        this.push(closetag);
+        cb();
     }
 }
 /**
@@ -141961,7 +143176,12 @@ function streamToPromise(stream) {
     });
 }
 
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/sitemap-index-stream.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/sitemap-index-stream.js
+
+
+
+
+
 
 
 
@@ -141988,6 +143208,7 @@ class SitemapIndexStream extends external_node_stream_.Transform {
     lastmodDateOnly;
     level;
     xslUrl;
+    logger;
     hasHeadOutput;
     /**
      * `SitemapIndexStream` is a Transform stream that takes `IndexItem`s or sitemap URL strings and outputs a stream of sitemap index XML.
@@ -142005,10 +143226,19 @@ class SitemapIndexStream extends external_node_stream_.Transform {
         this.hasHeadOutput = false;
         this.lastmodDateOnly = opts.lastmodDateOnly || false;
         this.level = opts.level ?? ErrorLevel.WARN;
+        // Resolve without the level: `level` is a public field that callers may
+        // change after construction, so warn() checks it at call time instead
+        this.logger = resolveLogger(ErrorLevel.WARN, opts.logger);
         if (opts.xslUrl !== undefined) {
             validation_validateXSLUrl(opts.xslUrl);
         }
         this.xslUrl = opts.xslUrl;
+    }
+    /** Log a warning unless the current level is SILENT */
+    warn(...message) {
+        if (this.level !== ErrorLevel.SILENT) {
+            this.logger('warn', ...message);
+        }
     }
     writeHeadOutput() {
         this.hasHeadOutput = true;
@@ -142031,10 +143261,10 @@ class SitemapIndexStream extends external_node_stream_.Transform {
                     callback(error);
                     return;
                 }
-                else if (this.level === ErrorLevel.WARN) {
-                    console.warn(error.message, item);
+                else {
+                    this.warn(error.message, item);
                 }
-                // For SILENT or after WARN, skip this item
+                // The logger is a no-op at SILENT; skip this item
                 callback();
                 return;
             }
@@ -142051,42 +143281,45 @@ class SitemapIndexStream extends external_node_stream_.Transform {
                     callback(err);
                     return;
                 }
-                else if (this.level === ErrorLevel.WARN) {
-                    console.warn(err.message);
+                else {
+                    this.warn(err.message);
                 }
-                // For SILENT or after WARN, skip this item
+                // The logger is a no-op at SILENT; skip this item
                 callback();
                 return;
             }
-            this.push(otag(IndexTagNames.sitemap));
-            if (typeof item === 'string') {
-                this.push(sitemap_xml_element(IndexTagNames.loc, item));
-            }
-            else {
-                this.push(sitemap_xml_element(IndexTagNames.loc, item.url));
-                if (item.lastmod) {
-                    try {
-                        const lastmod = new Date(item.lastmod).toISOString();
-                        this.push(sitemap_xml_element(IndexTagNames.lastmod, this.lastmodDateOnly ? lastmod.slice(0, 10) : lastmod));
-                    }
-                    catch {
-                        const error = new Error(`Invalid lastmod date in sitemap index: ${item.lastmod}`);
-                        if (this.level === ErrorLevel.THROW) {
-                            callback(error);
-                            return;
-                        }
-                        else if (this.level === ErrorLevel.WARN) {
-                            console.warn(error.message);
-                        }
-                        // Continue without lastmod for SILENT or after WARN
+            // Check lastmod before pushing anything, so a rejected item leaves no
+            // partial <sitemap> element in the output.
+            let lastmod;
+            if (typeof item !== 'string' && item.lastmod) {
+                try {
+                    lastmod = new Date(item.lastmod).toISOString();
+                    if (this.lastmodDateOnly) {
+                        lastmod = lastmod.slice(0, 10);
                     }
                 }
+                catch {
+                    const error = new Error(`Invalid lastmod date in sitemap index: ${item.lastmod}`);
+                    if (this.level === ErrorLevel.THROW) {
+                        callback(error);
+                        return;
+                    }
+                    else {
+                        this.warn(error.message);
+                    }
+                    // The logger is a no-op at SILENT; continue without lastmod
+                }
+            }
+            this.push(otag(IndexTagNames.sitemap));
+            this.push(sitemap_xml_element(IndexTagNames.loc, url));
+            if (lastmod) {
+                this.push(sitemap_xml_element(IndexTagNames.lastmod, lastmod));
             }
             this.push(ctag(IndexTagNames.sitemap));
             callback();
         }
         catch (error) {
-            callback(error instanceof Error ? error : new Error(String(error)));
+            callback(toError(error));
         }
     }
     _flush(cb) {
@@ -142114,15 +143347,13 @@ class SitemapIndexStream extends external_node_stream_.Transform {
 class sitemap_index_stream_SitemapAndIndexStream extends SitemapIndexStream {
     itemsWritten;
     getSitemapStream;
-    currentSitemap;
     limit;
-    currentSitemapPipeline;
     /**
-     * Flag to prevent race conditions when creating new sitemap files.
-     * Set to true while waiting for the current sitemap to finish and
-     * a new one to be created.
+     * The open sitemap, its pipe target, if any, and a promise that settles
+     * once both have finished. The promise rejects if either errors or is
+     * destroyed first.
      */
-    isCreatingSitemap;
+    current;
     /**
      * `SitemapAndIndexStream` is a Transform stream that takes in sitemap items,
      * writes them to sitemap files, adds the sitemap files to a sitemap index,
@@ -142142,8 +143373,7 @@ class sitemap_index_stream_SitemapAndIndexStream extends SitemapIndexStream {
         super(opts);
         this.itemsWritten = 0;
         this.getSitemapStream = opts.getSitemapStream;
-        this.limit = opts.limit ?? DEFAULT_SITEMAP_ITEM_LIMIT;
-        this.isCreatingSitemap = false;
+        this.limit = opts.limit ?? constants_DEFAULT_SITEMAP_ITEM_LIMIT;
         // Validate limit is within acceptable range per sitemaps.org spec
         // See: https://www.sitemaps.org/protocol.html#index
         if (this.limit < constants_LIMITS.MIN_SITEMAP_ITEM_LIMIT ||
@@ -142152,70 +143382,64 @@ class sitemap_index_stream_SitemapAndIndexStream extends SitemapIndexStream {
         }
     }
     _transform(item, encoding, callback) {
-        if (this.itemsWritten % this.limit === 0) {
-            // Prevent race condition if multiple items arrive during sitemap creation
-            if (this.isCreatingSitemap) {
-                // Wait and retry on next tick
-                process.nextTick(() => this._transform(item, encoding, callback));
-                return;
-            }
-            if (this.currentSitemap) {
-                this.isCreatingSitemap = true;
-                const currentSitemap = this.currentSitemap;
-                const currentPipeline = this.currentSitemapPipeline;
-                // Set up promises with proper cleanup to prevent memory leaks
-                const onFinish = new Promise((resolve, reject) => {
-                    const finishHandler = () => {
-                        currentSitemap.off('error', errorHandler);
-                        resolve();
-                    };
-                    const errorHandler = (err) => {
-                        currentSitemap.off('finish', finishHandler);
-                        reject(err);
-                    };
-                    currentSitemap.on('finish', finishHandler);
-                    currentSitemap.on('error', errorHandler);
-                    currentSitemap.end();
-                });
-                const onPipelineFinish = currentPipeline
-                    ? new Promise((resolve, reject) => {
-                        const finishHandler = () => {
-                            currentPipeline.off('error', errorHandler);
-                            resolve();
-                        };
-                        const errorHandler = (err) => {
-                            currentPipeline.off('finish', finishHandler);
-                            reject(err);
-                        };
-                        currentPipeline.on('finish', finishHandler);
-                        currentPipeline.on('error', errorHandler);
-                    })
-                    : Promise.resolve();
-                Promise.all([onFinish, onPipelineFinish])
-                    .then(() => {
-                    this.isCreatingSitemap = false;
-                    this.createSitemap(encoding);
-                    this.writeItem(item, callback);
-                })
-                    .catch((err) => {
-                    this.isCreatingSitemap = false;
-                    callback(err);
-                });
-                return;
-            }
-            else {
-                this.createSitemap(encoding);
-            }
-        }
-        this.writeItem(item, callback);
-    }
-    writeItem(item, callback) {
-        if (!this.currentSitemap) {
-            callback(new Error('No sitemap stream available'));
+        if (this.current && this.itemsWritten % this.limit !== 0) {
+            this.writeItem(this.current.sitemap, item, callback);
             return;
         }
-        if (!this.currentSitemap.write(item)) {
-            this.currentSitemap.once('drain', callback);
+        const startNextSitemap = () => {
+            // The stream may have been destroyed while the last sitemap closed.
+            if (this.destroyed) {
+                return;
+            }
+            // Catch here rather than relying on the caller: after rotation this
+            // runs inside a promise callback, where a throw would become an
+            // unhandled rejection.
+            try {
+                this.writeItem(this.createSitemap(encoding), item, callback);
+            }
+            catch (err) {
+                callback(err);
+            }
+        };
+        if (!this.current) {
+            startNextSitemap();
+            return;
+        }
+        // Transform delivers items one at a time, so no other item can
+        // arrive until this rotation calls back.
+        this.closeCurrentSitemap().then(startNextSitemap, callback);
+    }
+    /**
+     * Ends the current sitemap and waits until it and its pipe target, if any,
+     * have finished, so each sitemap file is fully written before the next one
+     * starts. Rejects if either stream errors or is destroyed before finishing.
+     */
+    async closeCurrentSitemap() {
+        const current = this.current;
+        if (!current) {
+            return;
+        }
+        // The pipe target gets its end() call from the sitemap stream ending.
+        current.sitemap.end();
+        await current.finished;
+        this.current = undefined;
+    }
+    writeItem(sitemap, item, callback) {
+        // SitemapStream reports a bad item (such as a relative URL with no
+        // hostname) through its 'error' event, which createSitemap's listener
+        // turns into this stream's error. The sitemap comes from
+        // getSitemapStream, though, so a caller's subclass or wrapper may still
+        // throw from write(); report that as a stream error too.
+        let writable;
+        try {
+            writable = sitemap.write(item);
+        }
+        catch (err) {
+            callback(err);
+            return;
+        }
+        if (!writable) {
+            sitemap.once('drain', callback);
         }
         else {
             process.nextTick(callback);
@@ -142224,60 +143448,33 @@ class sitemap_index_stream_SitemapAndIndexStream extends SitemapIndexStream {
         this.itemsWritten++;
     }
     /**
+     * Destroys the open sitemap and its target, if any, so a stopped stream
+     * does not leave a file descriptor open.
+     */
+    _destroy(err, cb) {
+        this.current?.sitemap.destroy();
+        this.current?.target?.destroy();
+        super._destroy(err, cb);
+    }
+    /**
      * Called when the stream is finished.
-     * If there is a current sitemap, we wait for it to finish before calling the callback.
-     * Includes proper event listener cleanup to prevent memory leaks.
+     * Closes the last sitemap before writing the end of the sitemap index.
      *
      * @param cb - The callback to invoke when flushing is complete
      */
     _flush(cb) {
-        const currentSitemap = this.currentSitemap;
-        const currentPipeline = this.currentSitemapPipeline;
-        const onFinish = new Promise((resolve, reject) => {
-            if (currentSitemap) {
-                const finishHandler = () => {
-                    currentSitemap.off('error', errorHandler);
-                    resolve();
-                };
-                const errorHandler = (err) => {
-                    currentSitemap.off('finish', finishHandler);
-                    reject(err);
-                };
-                currentSitemap.on('finish', finishHandler);
-                currentSitemap.on('error', errorHandler);
-                currentSitemap.end();
-            }
-            else {
-                resolve();
-            }
-        });
-        const onPipelineFinish = new Promise((resolve, reject) => {
-            if (currentPipeline) {
-                const finishHandler = () => {
-                    currentPipeline.off('error', errorHandler);
-                    resolve();
-                };
-                const errorHandler = (err) => {
-                    currentPipeline.off('finish', finishHandler);
-                    reject(err);
-                };
-                currentPipeline.on('finish', finishHandler);
-                currentPipeline.on('error', errorHandler);
-                // The pipeline (pipe target) will get its end() call
-                // from the sitemap stream ending.
-            }
-            else {
-                resolve();
-            }
-        });
-        Promise.all([onFinish, onPipelineFinish])
+        this.closeCurrentSitemap()
             .then(() => {
             super._flush(cb);
         })
-            .catch((err) => {
-            cb(err);
-        });
+            .catch(cb);
     }
+    /**
+     * Asks `getSitemapStream` for the next sitemap, adds it to the index and
+     * makes it current. Throws if the callback throws or returns an invalid
+     * tuple, or if the index rejects the sitemap's index item, after destroying
+     * any streams the callback returned.
+     */
     createSitemap(encoding) {
         const sitemapIndex = this.itemsWritten / this.limit;
         let result;
@@ -142285,76 +143482,95 @@ class sitemap_index_stream_SitemapAndIndexStream extends SitemapIndexStream {
             result = this.getSitemapStream(sitemapIndex);
         }
         catch (err) {
-            this.emit('error', new Error(`getSitemapStream callback threw an error for index ${sitemapIndex}: ${err instanceof Error ? err.message : String(err)}`));
-            return;
+            throw new Error(`getSitemapStream callback threw an error for index ${sitemapIndex}: ${utils_errorMessage(err)}`, { cause: err });
         }
         // Validate the return value
         if (!Array.isArray(result) || result.length !== 3) {
-            this.emit('error', new Error(`getSitemapStream must return a 3-element array [IndexItem | string, SitemapStream, WriteStream], got: ${typeof result}`));
-            return;
+            throw new Error(`getSitemapStream must return a 3-element array [IndexItem | string, SitemapStream, WriteStream], got: ${typeof result}`);
         }
-        const [idxItem, currentSitemap, currentSitemapPipeline] = result;
-        // Validate each element
+        const [idxItem, sitemap, target] = result;
+        try {
+            this.addToIndex(idxItem, sitemap, target, encoding);
+        }
+        catch (err) {
+            // The callback has already opened these streams, so a rejected tuple
+            // must not leave them, or the file they write to, open.
+            for (const stream of [sitemap, target]) {
+                if (typeof stream?.destroy === 'function') {
+                    stream.destroy();
+                }
+            }
+            throw err;
+        }
+        // Stays attached after rotation too, so an error a retired sitemap emits
+        // later is reported rather than crashing the process as unhandled.
+        sitemap.on('error', (err) => this.destroy(err));
+        // Watch both streams from the start, not only while closing, so a target
+        // that fails or goes away mid-sitemap stops this stream instead of
+        // leaving a write waiting for 'drain' or crashing on an unhandled error.
+        const opts = { readable: false, cleanup: true };
+        const finishedBoth = Promise.all([
+            (0,promises_namespaceObject.finished)(sitemap, opts),
+            target && (0,promises_namespaceObject.finished)(target, opts),
+        ]).then(() => undefined);
+        finishedBoth.catch((err) => this.destroy(err));
+        this.current = { sitemap, target, finished: finishedBoth };
+        return sitemap;
+    }
+    /**
+     * Validates the rest of the tuple `getSitemapStream` returned and adds the
+     * index item to the index. Throws if any element is invalid, or if the
+     * index rejects the index item.
+     */
+    addToIndex(idxItem, sitemap, target, encoding) {
         if (!idxItem ||
             (typeof idxItem !== 'string' && typeof idxItem !== 'object')) {
-            this.emit('error', new Error('getSitemapStream must return an IndexItem or string as the first element'));
-            return;
+            throw new Error('getSitemapStream must return an IndexItem or string as the first element');
         }
-        if (!currentSitemap || typeof currentSitemap.write !== 'function') {
-            this.emit('error', new Error('getSitemapStream must return a SitemapStream as the second element'));
-            return;
+        if (!sitemap || typeof sitemap.write !== 'function') {
+            throw new Error('getSitemapStream must return a SitemapStream as the second element');
         }
-        if (currentSitemapPipeline &&
-            typeof currentSitemapPipeline.write !== 'function') {
-            this.emit('error', new Error('getSitemapStream must return a WriteStream or undefined as the third element'));
-            return;
+        if (target && typeof target.write !== 'function') {
+            throw new Error('getSitemapStream must return a WriteStream or undefined as the third element');
         }
-        // Propagate errors from the sitemap stream
-        currentSitemap.on('error', (err) => this.emit('error', err));
-        this.currentSitemap = currentSitemap;
-        this.currentSitemapPipeline = currentSitemapPipeline;
-        super._transform(idxItem, encoding, () => {
-            // We are not too concerned about waiting for the index item to be written
-            // as we'll wait for the file to finish at the end, and index file write
-            // volume tends to be small in comparison to sitemap writes.
-            // noop
+        // SitemapIndexStream._transform calls back synchronously, and at
+        // ErrorLevel.THROW it calls back with an error for an invalid index item,
+        // which fails this sitemap too.
+        let indexItemError;
+        super._transform(idxItem, encoding, (err) => {
+            indexItemError = err;
         });
+        if (indexItemError) {
+            throw indexItemError;
+        }
     }
 }
 
 ;// CONCATENATED MODULE: external "node:child_process"
 const external_node_child_process_namespaceObject = require("node:child_process");
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/xmllint.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/xmllint.js
 
 
 
 
 /**
- * Finds the `schema` directory with robust path resolution.
- * Searches from the project root directory using process.cwd().
- * This works correctly regardless of whether the code is running from:
- * - Source: lib/xmllint.ts
- * - ESM build: dist/esm/lib/xmllint.js
- * - CJS build: dist/cjs/lib/xmllint.js
- * - Test environment
+ * Finds `schema/all.xsd`, which ships with this package.
  *
- * @throws {Error} if the schema directory is not found
- * @returns {string} the path to the schema directory
+ * Walks up from this module's own directory rather than `process.cwd()`, so
+ * the lookup works however the code is run: from source (`lib/xmllint.ts`),
+ * from the build (`dist/lib/xmllint.js`), or installed as a dependency
+ * (`node_modules/sitemap/dist/lib/xmllint.js`), whatever the caller's working
+ * directory is. `cli.ts` finds `package.json` the same way.
+ *
+ * @throws {Error} if the schema is not found
+ * @returns {string} the path to `all.xsd`
  */
-function findSchemaDir() {
-    // Search for schema directory from project root
-    // This works in test, build, and source environments
-    const possiblePaths = [
-        resolve(process.cwd(), 'schema'), // From project root
-        resolve(process.cwd(), '..', 'schema'), // One level up
-        resolve(process.cwd(), '..', '..', 'schema'), // Two levels up
-    ];
-    for (const schemaPath of possiblePaths) {
-        if (existsSync(schemaPath)) {
-            return schemaPath;
-        }
+function findSchema() {
+    const schema = findUp('schema/all.xsd', import.meta.dirname);
+    if (!schema) {
+        throw new Error(`Schema not found: no schema/all.xsd in ${import.meta.dirname} or any parent directory`);
     }
-    throw new Error(`Schema directory not found. Searched paths: ${possiblePaths.join(', ')}`);
+    return schema;
 }
 /**
  * Verify the passed in xml is valid. Requires xmllib be installed
@@ -142364,49 +143580,299 @@ function findSchemaDir() {
  * as file path arguments to xmllint.
  *
  * @param xml what you want validated (string or Readable stream)
- * @return {Promise<void>} resolves on valid rejects [error stderr]
+ * @return {Promise<void>} resolves on valid. Rejects with [error, stderr] when
+ * the xml is invalid, or with [error] alone when validation could not run
+ * (xmllint missing or not executable, or the schema not found).
  */
 function xmlLint(xml) {
-    const args = [
-        '--schema',
-        resolve(findSchemaDir(), 'all.xsd'),
-        '--noout',
-        '-', // Always read from stdin for security
-    ];
     return new Promise((resolve, reject) => {
-        execFile('which', ['xmllint'], (error, stdout, stderr) => {
-            if (error) {
-                reject([new XMLLintUnavailable()]);
-                return;
+        // Inside the executor so a missing schema rejects (matching the
+        // [error] shape callers expect) instead of throwing synchronously
+        let schema;
+        try {
+            schema = findSchema();
+        }
+        catch (err) {
+            reject([err]);
+            return;
+        }
+        const args = [
+            '--schema',
+            schema,
+            '--noout',
+            '-', // Always read from stdin for security
+        ];
+        // Spawn xmllint directly rather than probing with `which` first: `which`
+        // is not a command on Windows, so probing there reported xmllint as
+        // unavailable even when it was installed. A missing binary surfaces as
+        // ENOENT from the spawn itself on every platform, and this saves a process.
+        const xmllint = execFile('xmllint', args, (error, stdout, stderr) => {
+            // If xmllint exited (or never started) before reading all of a stream
+            // input, stop the source so it doesn't sit paused holding a file
+            // descriptor open after the promise settles.
+            if (typeof xml !== 'string' && xml && !xml.readableEnded) {
+                if (xmllint.stdin) {
+                    xml.unpipe(xmllint.stdin);
+                }
+                xml.destroy();
             }
-            const xmllint = execFile('xmllint', args, (error, stdout, stderr) => {
-                if (error) {
+            if (error) {
+                const { code, syscall } = error;
+                if (code === 'ENOENT') {
+                    reject([new XMLLintUnavailable()]);
+                }
+                else if (syscall?.startsWith('spawn')) {
+                    // xmllint could not be started at all (such as EACCES), so there
+                    // is no validation output: reject without stderr, like a missing
+                    // schema, so callers don't report the file as invalid
+                    reject([error]);
+                }
+                else {
                     reject([error, stderr]);
                 }
-                resolve();
-            });
-            // Always pipe XML content via stdin for security
-            if (xmllint.stdin) {
-                if (typeof xml === 'string') {
-                    // Convert string to stream and pipe to stdin
-                    xmllint.stdin.write(xml);
-                    xmllint.stdin.end();
-                }
-                else if (xml) {
-                    // Pipe readable stream to stdin
-                    xml.pipe(xmllint.stdin);
-                }
+                return;
             }
-            if (xmllint.stdout) {
-                xmllint.stdout.unpipe();
-            }
+            resolve();
         });
+        // Always pipe XML content via stdin for security
+        if (xmllint.stdin) {
+            // When the binary is missing the stdin socket is torn down immediately,
+            // so writing to it emits EPIPE. The execFile callback above reports the
+            // real failure; don't let that stray error go unhandled and crash.
+            xmllint.stdin.on('error', () => undefined);
+            if (typeof xml === 'string') {
+                // Convert string to stream and pipe to stdin
+                xmllint.stdin.write(xml);
+                xmllint.stdin.end();
+            }
+            else if (xml) {
+                // Pipe readable stream to stdin
+                xml.pipe(xmllint.stdin);
+            }
+        }
+        if (xmllint.stdout) {
+            xmllint.stdout.unpipe();
+        }
     });
 }
 
 // EXTERNAL MODULE: ./node_modules/sax/lib/sax.js
 var sax = __nccwpck_require__(2560);
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/sitemap-parser.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/sax-parser-stream.js
+
+
+
+
+
+
+
+/**
+ * Shared plumbing for the XML parser streams: sax setup, character-data
+ * buffering, error collection, backpressure, and the entry cap. Subclasses
+ * supply tag semantics through the `on*` hooks and hand each finished
+ * entry to `emitEntry`.
+ *
+ * Emits `'maxEntriesExceeded'` (with the cap) once, when the first entry past
+ * `maxEntries` is seen. If nothing listens for that event, the stream logs the
+ * overflow through its logger instead.
+ */
+class SaxParserStream extends external_node_stream_.Transform {
+    level;
+    logger;
+    /**
+     * Errors encountered during parsing, capped at LIMITS.MAX_PARSER_ERRORS entries
+     * to prevent memory DoS from malformed XML (BB-03).
+     * Use errorCount for the total number of errors regardless of the cap.
+     */
+    errors;
+    /** Total number of errors seen, including those beyond the stored cap. */
+    errorCount;
+    /** Number of entries emitted or dropped past `maxEntries` */
+    entryCount;
+    saxStream;
+    maxEntries;
+    overflowMessage;
+    constructor(opts, config) {
+        super({ ...opts, objectMode: true });
+        this.errors = [];
+        this.errorCount = 0;
+        this.entryCount = 0;
+        this.overflowMessage = config.overflowMessage;
+        this.maxEntries = opts.maxEntries ?? constants_LIMITS.MAX_SITEMAP_ITEM_LIMIT;
+        if (!validation_isValidMaxEntries(this.maxEntries)) {
+            throw new Error(`maxEntries must be a non-negative integer or Infinity, got ${this.maxEntries}`);
+        }
+        this.level = opts.level || ErrorLevel.WARN;
+        this.logger = resolveLogger(this.level, opts.logger);
+        this.saxStream = sax.createStream(true, {
+            xmlns: true,
+            // @ts-expect-error - SAX types don't include strictEntities option
+            strictEntities: true,
+            // No sax trim: it trims each text chunk separately, dropping whitespace
+            // between text and CDATA. The char-data buffer trims the joined value.
+            trim: false,
+        });
+        // Per ADR 0001, CDATA sections are ordinary character data: both SAX
+        // events append to one buffer, which hands the joined value for an
+        // element to onCharData.
+        const charData = createCharDataBuffer({
+            onText: (tag, text) => this.onCharData(tag, text),
+            onOverflow: (msg) => {
+                this.report('warn', msg);
+            },
+        });
+        let currentTag = '';
+        this.saxStream.on('opentagstart', (tag) => {
+            charData.openTag(tag.name);
+            currentTag = tag.name;
+        });
+        this.saxStream.on('opentag', (tag) => {
+            if (!config.isKnownTag(tag.name)) {
+                this.logger('warn', 'unhandled tag', tag.name);
+                this.err(`unhandled tag: ${tag.name}`);
+            }
+            this.onOpenTag(tag);
+        });
+        this.saxStream.on('text', charData.append);
+        this.saxStream.on('cdata', charData.append);
+        this.saxStream.on('attribute', (attr) => {
+            this.onAttribute(currentTag, attr);
+        });
+        this.saxStream.on('closetag', (tag) => {
+            charData.closeTag();
+            this.onCloseTag(tag);
+        });
+    }
+    /** The first parse error, or null if there has been none */
+    get error() {
+        return this.errors[0] ?? null;
+    }
+    /** Called for every opening tag, after unknown tags have been reported */
+    onOpenTag(tag) { }
+    /** Count a finished entry and push it, unless it is past the entry cap */
+    emitEntry(item) {
+        this.entryCount++;
+        if (this.entryCount > this.maxEntries) {
+            // Report once rather than for every dropped entry
+            if (this.entryCount === this.maxEntries + 1) {
+                const msg = this.overflowMessage(this.maxEntries);
+                this.err(msg);
+                // A listener (such as parseSitemapIndex) handles the overflow
+                // itself; only log when nobody is listening
+                if (!this.emit('maxEntriesExceeded', this.maxEntries)) {
+                    this.logger('error', msg);
+                }
+            }
+        }
+        else {
+            this.push(item);
+        }
+    }
+    _transform(data, encoding, callback) {
+        try {
+            const cb = () => callback(this.level === ErrorLevel.THROW ? this.error : null);
+            // correcting the type here can be done without making it a breaking change
+            // TODO fix this
+            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+            // @ts-ignore
+            if (!this.saxStream.write(data, encoding)) {
+                this.saxStream.once('drain', cb);
+            }
+            else {
+                process.nextTick(cb);
+            }
+        }
+        catch (error) {
+            callback(error);
+        }
+    }
+    /**
+     * Tell sax the document has ended, so a truncated document (an unclosed
+     * element) fails the stream like any other malformed XML.
+     */
+    _flush(callback) {
+        // Past the entry cap the rest of the document is ignored, and a caller
+        // such as parseSitemap may have stopped reading the source on purpose,
+        // so a missing end is not an error then.
+        if (this.entryCount > this.maxEntries) {
+            callback();
+            return;
+        }
+        try {
+            this.saxStream.end();
+            callback();
+        }
+        catch (error) {
+            callback(error);
+        }
+    }
+    /** Log a message and record it as a parse error, with the same text */
+    report(level, msg) {
+        this.logger(level, msg);
+        this.err(msg);
+    }
+    /** Record a parse error, keeping at most LIMITS.MAX_PARSER_ERRORS */
+    err(msg) {
+        this.errorCount++;
+        if (this.errors.length < constants_LIMITS.MAX_PARSER_ERRORS) {
+            this.errors.push(new Error(msg));
+        }
+    }
+}
+/**
+ * Pipe `xml` through `parser` and resolve with every entry it emits. Rejects
+ * if either stream fails.
+ *
+ * Entries past the parser's cap are dropped, so once the cap is crossed this
+ * stops reading `xml` and destroys it instead of parsing the rest (BB-05).
+ * `onOverflow` then picks the outcome: return an Error to reject with it, or
+ * nothing to resolve with the entries emitted before the cap.
+ */
+function sax_parser_stream_collectEntries(xml, parser, onOverflow) {
+    return new Promise((resolve, reject) => {
+        const items = [];
+        let settled = false;
+        const settle = (error) => {
+            if (settled)
+                return;
+            settled = true;
+            if (error) {
+                reject(error);
+            }
+            else {
+                resolve(items);
+            }
+        };
+        // pipe() does not forward source errors, so watch the source too
+        xml.on('error', (error) => {
+            settle(error);
+            parser.destroy();
+        });
+        parser.once('maxEntriesExceeded', (max) => {
+            xml.unpipe(parser);
+            xml.destroy();
+            const error = onOverflow(max);
+            if (error) {
+                settle(error);
+                parser.destroy();
+            }
+            else {
+                // Ending the parser still delivers the entries it already emitted
+                parser.end();
+            }
+        });
+        parser
+            .on('data', (item) => {
+            if (!settled)
+                items.push(item);
+        })
+            .on('end', () => settle())
+            .on('error', (error) => settle(error));
+        xml.pipe(parser);
+    });
+}
+
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/sitemap-parser.js
 
 
 
@@ -142451,666 +143917,475 @@ function newsTemplate() {
         title: '',
     };
 }
-const defaultLogger = (level, ...message) => console[level](...message);
-const sitemap_parser_defaultStreamOpts = {
-    logger: defaultLogger,
-};
+const sitemap_parser_defaultStreamOpts = {};
 // TODO does this need to end with `options`
 /**
  * Takes a stream of xml and transforms it into a stream of SitemapItems
  * Use this to parse existing sitemaps into config options compatible with this library
+ *
+ * Emits `'maxEntriesExceeded'` (with the cap) once, when the first `<url>` past
+ * `maxEntries` is seen. If nothing listens for that event, the stream logs the
+ * overflow through its logger instead.
  */
-class XMLToSitemapItemStream extends external_node_stream_.Transform {
-    level;
-    logger;
-    /**
-     * Errors encountered during parsing, capped at LIMITS.MAX_PARSER_ERRORS entries
-     * to prevent memory DoS from malformed XML (BB-03).
-     * Use errorCount for the total number of errors regardless of the cap.
-     */
-    errors;
-    /** Total number of errors seen, including those beyond the stored cap. */
-    errorCount;
-    saxStream;
-    urlCount;
+class XMLToSitemapItemStream extends SaxParserStream {
+    currentItem = tagTemplate();
+    currentVideo = videoTemplate();
+    currentImage = { ...imageTemplate };
+    currentLink = { ...linkTemplate };
+    dontpushCurrentLink = false;
     constructor(opts = sitemap_parser_defaultStreamOpts) {
-        opts.objectMode = true;
-        super(opts);
-        this.errors = [];
-        this.errorCount = 0;
-        this.urlCount = 0;
-        this.saxStream = sax.createStream(true, {
-            xmlns: true,
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-ignore
-            strictEntities: true,
-            trim: true,
+        super(opts, {
+            isKnownTag: isValidTagName,
+            overflowMessage: (max) => `Sitemap exceeds maximum of ${max} URLs`,
         });
-        this.level = opts.level || ErrorLevel.WARN;
-        if (this.level !== ErrorLevel.SILENT && opts.logger !== false) {
-            this.logger = opts.logger ?? defaultLogger;
+    }
+    /**
+     * Number of `<url>` entries seen, including any past `maxEntries`
+     * @deprecated Use entryCount
+     */
+    get urlCount() {
+        return this.entryCount;
+    }
+    onOpenTag(tag) {
+        if (tag.name.startsWith('news:') && !this.currentItem.news) {
+            this.currentItem.news = newsTemplate();
         }
-        else {
-            this.logger = () => undefined;
-        }
-        let currentItem = tagTemplate();
-        let currentTag;
-        let currentVideo = videoTemplate();
-        let currentImage = { ...imageTemplate };
-        let currentLink = { ...linkTemplate };
-        let dontpushCurrentLink = false;
-        this.saxStream.on('opentagstart', (tag) => {
-            currentTag = tag.name;
-            if (currentTag.startsWith('news:') && !currentItem.news) {
-                currentItem.news = newsTemplate();
+        if (tag.name === 'xhtml:link') {
+            // SAX returns attributes as objects with {name, value, prefix, local, uri}
+            // Check if required attributes exist and have values
+            const rel = getAttrValue(tag.attributes.rel);
+            const href = getAttrValue(tag.attributes.href);
+            const hreflang = getAttrValue(tag.attributes.hreflang);
+            if (!rel || !href) {
+                this.report('warn', 'xhtml:link missing required rel or href attribute');
+                // Without a target there is no link to keep
+                this.dontpushCurrentLink = true;
+                return;
             }
-        });
-        this.saxStream.on('opentag', (tag) => {
-            if (isValidTagName(tag.name)) {
-                if (tag.name === 'xhtml:link') {
-                    // SAX returns attributes as objects with {name, value, prefix, local, uri}
-                    // Check if required attributes exist and have values
-                    const rel = getAttrValue(tag.attributes.rel);
-                    const href = getAttrValue(tag.attributes.href);
-                    const hreflang = getAttrValue(tag.attributes.hreflang);
-                    if (!rel || !href) {
-                        this.logger('warn', 'xhtml:link missing required rel or href attribute');
-                        this.err('xhtml:link missing required rel or href attribute');
-                        return;
-                    }
-                    if (rel === 'alternate' && hreflang) {
-                        currentLink.url = href;
-                        currentLink.lang = hreflang;
-                    }
-                    else if (rel === 'alternate') {
-                        dontpushCurrentLink = true;
-                        currentItem.androidLink = href;
-                    }
-                    else if (rel === 'amphtml') {
-                        dontpushCurrentLink = true;
-                        currentItem.ampLink = href;
+            if (rel === 'alternate' && hreflang) {
+                this.currentLink.url = href;
+                this.currentLink.lang = hreflang;
+            }
+            else if (rel === 'alternate') {
+                this.dontpushCurrentLink = true;
+                this.currentItem.androidLink = href;
+            }
+            else if (rel === 'amphtml') {
+                this.dontpushCurrentLink = true;
+                this.currentItem.ampLink = href;
+            }
+            else {
+                // An unsupported rel leaves currentLink empty, so don't push it
+                this.dontpushCurrentLink = true;
+                this.logger('log', 'unhandled attr for xhtml:link', tag.attributes);
+                this.err(`unhandled attr for xhtml:link ${JSON.stringify(tag.attributes)}`);
+            }
+        }
+    }
+    onCharData(tag, text) {
+        switch (tag) {
+            case 'mobile:mobile':
+                break;
+            case TagNames.loc:
+                {
+                    const errMsg = getURLError(text, 'Sitemap URL');
+                    if (errMsg) {
+                        this.logger('warn', 'Invalid URL in sitemap:', errMsg);
+                        this.err(`Invalid URL in sitemap: ${errMsg}`);
                     }
                     else {
-                        this.logger('log', 'unhandled attr for xhtml:link', tag.attributes);
-                        this.err(`unhandled attr for xhtml:link ${JSON.stringify(tag.attributes)}`);
+                        this.currentItem.url = text;
                     }
                 }
-            }
-            else {
-                this.logger('warn', 'unhandled tag', tag.name);
-                this.err(`unhandled tag: ${tag.name}`);
-            }
-        });
-        this.saxStream.on('text', (text) => {
-            switch (currentTag) {
-                case 'mobile:mobile':
-                    break;
-                case TagNames.loc:
-                    // Validate URL
-                    if (text.length > constants_LIMITS.MAX_URL_LENGTH) {
-                        this.logger('warn', `URL exceeds max length of ${constants_LIMITS.MAX_URL_LENGTH}: ${text.substring(0, 100)}...`);
-                        this.err(`URL exceeds max length of ${constants_LIMITS.MAX_URL_LENGTH}`);
-                    }
-                    else if (!constants_LIMITS.URL_PROTOCOL_REGEX.test(text)) {
-                        this.logger('warn', `URL must start with http:// or https://: ${text}`);
-                        this.err(`URL must start with http:// or https://: ${text}`);
+                break;
+            case TagNames.changefreq:
+                if (isValidChangeFreq(text)) {
+                    this.currentItem.changefreq = text;
+                }
+                break;
+            case TagNames.priority:
+                {
+                    const priority = parseFloat(text);
+                    if (!isValidPriority(priority)) {
+                        this.report('warn', `Invalid priority "${text}" - must be between ${constants_LIMITS.MIN_PRIORITY} and ${constants_LIMITS.MAX_PRIORITY}`);
                     }
                     else {
-                        currentItem.url = text;
+                        this.currentItem.priority = priority;
                     }
-                    break;
-                case TagNames.changefreq:
-                    if (isValidChangeFreq(text)) {
-                        currentItem.changefreq = text;
-                    }
-                    break;
-                case TagNames.priority:
-                    {
-                        const priority = parseFloat(text);
-                        if (isNaN(priority) ||
-                            !isFinite(priority) ||
-                            priority < 0 ||
-                            priority > 1) {
-                            this.logger('warn', `Invalid priority "${text}" - must be between 0 and 1`);
-                            this.err(`Invalid priority "${text}" - must be between 0 and 1`);
-                        }
-                        else {
-                            currentItem.priority = priority;
-                        }
-                    }
-                    break;
-                case TagNames.lastmod:
-                    if (constants_LIMITS.ISO_DATE_REGEX.test(text)) {
-                        currentItem.lastmod = text;
-                    }
-                    else {
-                        this.logger('warn', `Invalid lastmod date format "${text}" - expected ISO 8601 format`);
-                        this.err(`Invalid lastmod date format "${text}" - expected ISO 8601 format`);
-                    }
-                    break;
-                case TagNames['video:thumbnail_loc']:
-                    currentVideo.thumbnail_loc = text;
-                    break;
-                case TagNames['video:tag']:
-                    if (currentVideo.tag.length < constants_LIMITS.MAX_TAGS_PER_VIDEO) {
-                        currentVideo.tag.push(text);
+                }
+                break;
+            case TagNames.lastmod:
+                if (isValidISODate(text)) {
+                    this.currentItem.lastmod = text;
+                }
+                else {
+                    this.report('warn', `Invalid lastmod date format "${text}" - expected ISO 8601 format`);
+                }
+                break;
+            case TagNames['video:thumbnail_loc']:
+                this.currentVideo.thumbnail_loc = text;
+                break;
+            case TagNames['video:tag']:
+                if (this.currentVideo.tag.length < constants_LIMITS.MAX_TAGS_PER_VIDEO) {
+                    this.currentVideo.tag.push(text);
+                }
+                else {
+                    this.report('warn', `video has too many tags (max ${constants_LIMITS.MAX_TAGS_PER_VIDEO})`);
+                }
+                break;
+            case TagNames['video:duration']:
+                {
+                    const duration = parseInt(text, 10);
+                    if (!isValidVideoDuration(duration)) {
+                        this.report('warn', `Invalid video duration "${text}" - must be between ${constants_LIMITS.MIN_VIDEO_DURATION} and ${constants_LIMITS.MAX_VIDEO_DURATION} seconds`);
                     }
                     else {
-                        this.logger('warn', `video has too many tags (max ${constants_LIMITS.MAX_TAGS_PER_VIDEO})`);
-                        this.err(`video has too many tags (max ${constants_LIMITS.MAX_TAGS_PER_VIDEO})`);
+                        this.currentVideo.duration = duration;
                     }
-                    break;
-                case TagNames['video:duration']:
-                    {
-                        const duration = parseInt(text, 10);
-                        if (isNaN(duration) ||
-                            !isFinite(duration) ||
-                            duration < 0 ||
-                            duration > 28800) {
-                            this.logger('warn', `Invalid video duration "${text}" - must be between 0 and 28800 seconds`);
-                            this.err(`Invalid video duration "${text}" - must be between 0 and 28800 seconds`);
-                        }
-                        else {
-                            currentVideo.duration = duration;
-                        }
-                    }
-                    break;
-                case TagNames['video:player_loc']:
-                    currentVideo.player_loc = text;
-                    break;
-                case TagNames['video:content_loc']:
-                    currentVideo.content_loc = text;
-                    break;
-                case TagNames['video:requires_subscription']:
-                    if (isValidYesNo(text)) {
-                        currentVideo.requires_subscription = text;
-                    }
-                    break;
-                case TagNames['video:publication_date']:
-                    if (constants_LIMITS.ISO_DATE_REGEX.test(text)) {
-                        currentVideo.publication_date = text;
-                    }
-                    else {
-                        this.logger('warn', `Invalid video publication_date format "${text}" - expected ISO 8601 format`);
-                        this.err(`Invalid video publication_date format "${text}" - expected ISO 8601 format`);
-                    }
-                    break;
-                case TagNames['video:id']:
-                    currentVideo.id = text;
-                    break;
-                case TagNames['video:restriction']:
-                    currentVideo.restriction = text;
-                    break;
-                case TagNames['video:view_count']:
-                    {
-                        const viewCount = parseInt(text, 10);
-                        if (isNaN(viewCount) || !isFinite(viewCount) || viewCount < 0) {
-                            this.logger('warn', `Invalid video view_count "${text}" - must be a positive integer`);
-                            this.err(`Invalid video view_count "${text}" - must be a positive integer`);
-                        }
-                        else {
-                            currentVideo.view_count = viewCount;
-                        }
-                    }
-                    break;
-                case TagNames['video:uploader']:
-                    currentVideo.uploader = text;
-                    break;
-                case TagNames['video:family_friendly']:
-                    if (isValidYesNo(text)) {
-                        currentVideo.family_friendly = text;
-                    }
-                    break;
-                case TagNames['video:expiration_date']:
-                    if (constants_LIMITS.ISO_DATE_REGEX.test(text)) {
-                        currentVideo.expiration_date = text;
+                }
+                break;
+            case TagNames['video:player_loc']:
+                this.currentVideo.player_loc = text;
+                break;
+            case TagNames['video:content_loc']:
+                this.currentVideo.content_loc = text;
+                break;
+            case TagNames['video:requires_subscription']:
+                if (this.isYesNo('requires_subscription', text)) {
+                    this.currentVideo.requires_subscription = text;
+                }
+                break;
+            case TagNames['video:publication_date']:
+                if (isValidISODate(text)) {
+                    this.currentVideo.publication_date = text;
+                }
+                else {
+                    this.report('warn', `Invalid video publication_date format "${text}" - expected ISO 8601 format`);
+                }
+                break;
+            case TagNames['video:id']:
+                this.currentVideo.id = text;
+                break;
+            case TagNames['video:restriction']:
+                this.currentVideo.restriction = text;
+                break;
+            case TagNames['video:view_count']:
+                {
+                    const viewCount = parseInt(text, 10);
+                    if (!isValidVideoViewCount(viewCount)) {
+                        this.report('warn', `Invalid video view_count "${text}" - must be a positive integer`);
                     }
                     else {
-                        this.logger('warn', `Invalid video expiration_date format "${text}" - expected ISO 8601 format`);
-                        this.err(`Invalid video expiration_date format "${text}" - expected ISO 8601 format`);
+                        this.currentVideo.view_count = viewCount;
                     }
-                    break;
-                case TagNames['video:platform']:
-                    currentVideo.platform = text;
-                    break;
-                case TagNames['video:price']:
-                    currentVideo.price = text;
-                    break;
-                case TagNames['video:rating']:
-                    {
-                        const rating = parseFloat(text);
-                        if (isNaN(rating) ||
-                            !isFinite(rating) ||
-                            rating < 0 ||
-                            rating > 5) {
-                            this.logger('warn', `Invalid video rating "${text}" - must be between 0 and 5`);
-                            this.err(`Invalid video rating "${text}" - must be between 0 and 5`);
-                        }
-                        else {
-                            currentVideo.rating = rating;
-                        }
-                    }
-                    break;
-                case TagNames['video:category']:
-                    currentVideo.category = text;
-                    break;
-                case TagNames['video:live']:
-                    if (isValidYesNo(text)) {
-                        currentVideo.live = text;
-                    }
-                    break;
-                case TagNames['video:gallery_loc']:
-                    currentVideo.gallery_loc = text;
-                    break;
-                case TagNames['image:loc']:
-                    currentImage.url = text;
-                    break;
-                case TagNames['image:geo_location']:
-                    currentImage.geoLocation = text;
-                    break;
-                case TagNames['image:license']:
-                    currentImage.license = text;
-                    break;
-                case TagNames['news:access']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
-                    }
-                    if (text === 'Registration' || text === 'Subscription') {
-                        currentItem.news.access = text;
+                }
+                break;
+            case TagNames['video:uploader']:
+                this.currentVideo.uploader = text;
+                break;
+            case TagNames['video:family_friendly']:
+                if (this.isYesNo('family_friendly', text)) {
+                    this.currentVideo.family_friendly = text;
+                }
+                break;
+            case TagNames['video:expiration_date']:
+                if (isValidISODate(text)) {
+                    this.currentVideo.expiration_date = text;
+                }
+                else {
+                    this.report('warn', `Invalid video expiration_date format "${text}" - expected ISO 8601 format`);
+                }
+                break;
+            case TagNames['video:platform']:
+                this.currentVideo.platform = text;
+                break;
+            case TagNames['video:price']:
+                this.currentVideo.price = text;
+                break;
+            case TagNames['video:rating']:
+                {
+                    const rating = parseFloat(text);
+                    if (!isValidVideoRating(rating)) {
+                        this.report('warn', `Invalid video rating "${text}" - must be between ${constants_LIMITS.MIN_VIDEO_RATING} and ${constants_LIMITS.MAX_VIDEO_RATING}`);
                     }
                     else {
-                        this.logger('warn', `Invalid news:access value "${text}" - must be "Registration" or "Subscription"`);
-                        this.err(`Invalid news:access value "${text}" - must be "Registration" or "Subscription"`);
+                        this.currentVideo.rating = rating;
                     }
-                    break;
-                case TagNames['news:genres']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
+                }
+                break;
+            case TagNames['video:category']:
+                this.currentVideo.category = text;
+                break;
+            case TagNames['video:live']:
+                if (this.isYesNo('live', text)) {
+                    this.currentVideo.live = text;
+                }
+                break;
+            case TagNames['video:gallery_loc']:
+                this.currentVideo.gallery_loc = text;
+                break;
+            case TagNames['image:loc']:
+                this.currentImage.url = text;
+                break;
+            case TagNames['image:geo_location']:
+                this.currentImage.geoLocation = text;
+                break;
+            case TagNames['image:license']:
+                this.currentImage.license = text;
+                break;
+            case TagNames['news:access']:
+                if (!this.currentItem.news) {
+                    this.currentItem.news = newsTemplate();
+                }
+                if (text === 'Registration' || text === 'Subscription') {
+                    this.currentItem.news.access = text;
+                }
+                else {
+                    this.report('warn', `Invalid news:access value "${text}" - must be "Registration" or "Subscription"`);
+                }
+                break;
+            case TagNames['news:genres']:
+                if (!this.currentItem.news) {
+                    this.currentItem.news = newsTemplate();
+                }
+                this.currentItem.news.genres = text;
+                break;
+            case TagNames['news:publication_date']:
+                if (!this.currentItem.news) {
+                    this.currentItem.news = newsTemplate();
+                }
+                if (isValidISODate(text)) {
+                    this.currentItem.news.publication_date = text;
+                }
+                else {
+                    this.report('warn', `Invalid news publication_date format "${text}" - expected ISO 8601 format`);
+                }
+                break;
+            case TagNames['news:keywords']:
+                if (!this.currentItem.news) {
+                    this.currentItem.news = newsTemplate();
+                }
+                this.currentItem.news.keywords = text;
+                break;
+            case TagNames['news:stock_tickers']:
+                if (!this.currentItem.news) {
+                    this.currentItem.news = newsTemplate();
+                }
+                this.currentItem.news.stock_tickers = text;
+                break;
+            case TagNames['news:language']:
+                if (!this.currentItem.news) {
+                    this.currentItem.news = newsTemplate();
+                }
+                this.currentItem.news.publication.language = text;
+                break;
+            case TagNames['video:title']:
+                if (this.currentVideo.title.length + text.length <=
+                    constants_LIMITS.MAX_VIDEO_TITLE_LENGTH) {
+                    this.currentVideo.title += text;
+                }
+                else {
+                    this.report('warn', `video title exceeds max length of ${constants_LIMITS.MAX_VIDEO_TITLE_LENGTH}`);
+                }
+                break;
+            case TagNames['video:description']:
+                if (this.currentVideo.description.length + text.length <=
+                    constants_LIMITS.MAX_VIDEO_DESCRIPTION_LENGTH) {
+                    this.currentVideo.description += text;
+                }
+                else {
+                    this.report('warn', `video description exceeds max length of ${constants_LIMITS.MAX_VIDEO_DESCRIPTION_LENGTH}`);
+                }
+                break;
+            case TagNames['news:name']:
+                if (!this.currentItem.news) {
+                    this.currentItem.news = newsTemplate();
+                }
+                if (this.currentItem.news.publication.name.length + text.length <=
+                    constants_LIMITS.MAX_NEWS_NAME_LENGTH) {
+                    this.currentItem.news.publication.name += text;
+                }
+                else {
+                    this.report('warn', `news name exceeds max length of ${constants_LIMITS.MAX_NEWS_NAME_LENGTH}`);
+                }
+                break;
+            case TagNames['news:title']:
+                if (!this.currentItem.news) {
+                    this.currentItem.news = newsTemplate();
+                }
+                if (this.currentItem.news.title.length + text.length <=
+                    constants_LIMITS.MAX_NEWS_TITLE_LENGTH) {
+                    this.currentItem.news.title += text;
+                }
+                else {
+                    this.report('warn', `news title exceeds max length of ${constants_LIMITS.MAX_NEWS_TITLE_LENGTH}`);
+                }
+                break;
+            case TagNames['image:caption']:
+                if (!this.currentImage.caption) {
+                    this.currentImage.caption =
+                        text.length <= constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH
+                            ? text
+                            : text.substring(0, constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH);
+                    if (text.length > constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH) {
+                        this.report('warn', `image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
                     }
-                    currentItem.news.genres = text;
-                    break;
-                case TagNames['news:publication_date']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
+                }
+                else if (this.currentImage.caption.length + text.length <=
+                    constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH) {
+                    this.currentImage.caption += text;
+                }
+                else {
+                    this.report('warn', `image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
+                }
+                break;
+            case TagNames['image:title']:
+                if (!this.currentImage.title) {
+                    this.currentImage.title =
+                        text.length <= constants_LIMITS.MAX_IMAGE_TITLE_LENGTH
+                            ? text
+                            : text.substring(0, constants_LIMITS.MAX_IMAGE_TITLE_LENGTH);
+                    if (text.length > constants_LIMITS.MAX_IMAGE_TITLE_LENGTH) {
+                        this.report('warn', `image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
                     }
-                    if (constants_LIMITS.ISO_DATE_REGEX.test(text)) {
-                        currentItem.news.publication_date = text;
-                    }
-                    else {
-                        this.logger('warn', `Invalid news publication_date format "${text}" - expected ISO 8601 format`);
-                        this.err(`Invalid news publication_date format "${text}" - expected ISO 8601 format`);
-                    }
-                    break;
-                case TagNames['news:keywords']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
-                    }
-                    currentItem.news.keywords = text;
-                    break;
-                case TagNames['news:stock_tickers']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
-                    }
-                    currentItem.news.stock_tickers = text;
-                    break;
-                case TagNames['news:language']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
-                    }
-                    currentItem.news.publication.language = text;
-                    break;
-                case TagNames['video:title']:
-                    if (currentVideo.title.length + text.length <=
-                        constants_LIMITS.MAX_VIDEO_TITLE_LENGTH) {
-                        currentVideo.title += text;
-                    }
-                    else {
-                        this.logger('warn', `video title exceeds max length of ${constants_LIMITS.MAX_VIDEO_TITLE_LENGTH}`);
-                        this.err(`video title exceeds max length of ${constants_LIMITS.MAX_VIDEO_TITLE_LENGTH}`);
-                    }
-                    break;
-                case TagNames['video:description']:
-                    if (currentVideo.description.length + text.length <=
-                        constants_LIMITS.MAX_VIDEO_DESCRIPTION_LENGTH) {
-                        currentVideo.description += text;
-                    }
-                    else {
-                        this.logger('warn', `video description exceeds max length of ${constants_LIMITS.MAX_VIDEO_DESCRIPTION_LENGTH}`);
-                        this.err(`video description exceeds max length of ${constants_LIMITS.MAX_VIDEO_DESCRIPTION_LENGTH}`);
-                    }
-                    break;
-                case TagNames['news:name']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
-                    }
-                    if (currentItem.news.publication.name.length + text.length <=
-                        constants_LIMITS.MAX_NEWS_NAME_LENGTH) {
-                        currentItem.news.publication.name += text;
-                    }
-                    else {
-                        this.logger('warn', `news name exceeds max length of ${constants_LIMITS.MAX_NEWS_NAME_LENGTH}`);
-                        this.err(`news name exceeds max length of ${constants_LIMITS.MAX_NEWS_NAME_LENGTH}`);
-                    }
-                    break;
-                case TagNames['news:title']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
-                    }
-                    if (currentItem.news.title.length + text.length <=
-                        constants_LIMITS.MAX_NEWS_TITLE_LENGTH) {
-                        currentItem.news.title += text;
-                    }
-                    else {
-                        this.logger('warn', `news title exceeds max length of ${constants_LIMITS.MAX_NEWS_TITLE_LENGTH}`);
-                        this.err(`news title exceeds max length of ${constants_LIMITS.MAX_NEWS_TITLE_LENGTH}`);
-                    }
-                    break;
-                case TagNames['image:caption']:
-                    if (!currentImage.caption) {
-                        currentImage.caption =
-                            text.length <= constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH
-                                ? text
-                                : text.substring(0, constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH);
-                        if (text.length > constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH) {
-                            this.logger('warn', `image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
-                            this.err(`image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
-                        }
-                    }
-                    else if (currentImage.caption.length + text.length <=
-                        constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH) {
-                        currentImage.caption += text;
-                    }
-                    else {
-                        this.logger('warn', `image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
-                        this.err(`image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
-                    }
-                    break;
-                case TagNames['image:title']:
-                    if (!currentImage.title) {
-                        currentImage.title =
-                            text.length <= constants_LIMITS.MAX_IMAGE_TITLE_LENGTH
-                                ? text
-                                : text.substring(0, constants_LIMITS.MAX_IMAGE_TITLE_LENGTH);
-                        if (text.length > constants_LIMITS.MAX_IMAGE_TITLE_LENGTH) {
-                            this.logger('warn', `image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
-                            this.err(`image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
-                        }
-                    }
-                    else if (currentImage.title.length + text.length <=
-                        constants_LIMITS.MAX_IMAGE_TITLE_LENGTH) {
-                        currentImage.title += text;
-                    }
-                    else {
-                        this.logger('warn', `image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
-                        this.err(`image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
-                    }
-                    break;
-                default:
-                    this.logger('log', 'unhandled text for tag:', currentTag, `'${text}'`);
-                    this.err(`unhandled text for tag: ${currentTag} '${text}'`);
-                    break;
-            }
-        });
-        this.saxStream.on('cdata', (text) => {
-            switch (currentTag) {
-                case TagNames.loc:
-                    // Validate URL
-                    if (text.length > constants_LIMITS.MAX_URL_LENGTH) {
-                        this.logger('warn', `URL exceeds max length of ${constants_LIMITS.MAX_URL_LENGTH}: ${text.substring(0, 100)}...`);
-                        this.err(`URL exceeds max length of ${constants_LIMITS.MAX_URL_LENGTH}`);
-                    }
-                    else if (!constants_LIMITS.URL_PROTOCOL_REGEX.test(text)) {
-                        this.logger('warn', `URL must start with http:// or https://: ${text}`);
-                        this.err(`URL must start with http:// or https://: ${text}`);
-                    }
-                    else {
-                        currentItem.url = text;
-                    }
-                    break;
-                case TagNames['image:loc']:
-                    currentImage.url = text;
-                    break;
-                case TagNames['video:title']:
-                    if (currentVideo.title.length + text.length <=
-                        constants_LIMITS.MAX_VIDEO_TITLE_LENGTH) {
-                        currentVideo.title += text;
-                    }
-                    else {
-                        this.logger('warn', `video title exceeds max length of ${constants_LIMITS.MAX_VIDEO_TITLE_LENGTH}`);
-                        this.err(`video title exceeds max length of ${constants_LIMITS.MAX_VIDEO_TITLE_LENGTH}`);
-                    }
-                    break;
-                case TagNames['video:description']:
-                    if (currentVideo.description.length + text.length <=
-                        constants_LIMITS.MAX_VIDEO_DESCRIPTION_LENGTH) {
-                        currentVideo.description += text;
-                    }
-                    else {
-                        this.logger('warn', `video description exceeds max length of ${constants_LIMITS.MAX_VIDEO_DESCRIPTION_LENGTH}`);
-                        this.err(`video description exceeds max length of ${constants_LIMITS.MAX_VIDEO_DESCRIPTION_LENGTH}`);
-                    }
-                    break;
-                case TagNames['news:name']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
-                    }
-                    if (currentItem.news.publication.name.length + text.length <=
-                        constants_LIMITS.MAX_NEWS_NAME_LENGTH) {
-                        currentItem.news.publication.name += text;
-                    }
-                    else {
-                        this.logger('warn', `news name exceeds max length of ${constants_LIMITS.MAX_NEWS_NAME_LENGTH}`);
-                        this.err(`news name exceeds max length of ${constants_LIMITS.MAX_NEWS_NAME_LENGTH}`);
-                    }
-                    break;
-                case TagNames['news:title']:
-                    if (!currentItem.news) {
-                        currentItem.news = newsTemplate();
-                    }
-                    if (currentItem.news.title.length + text.length <=
-                        constants_LIMITS.MAX_NEWS_TITLE_LENGTH) {
-                        currentItem.news.title += text;
-                    }
-                    else {
-                        this.logger('warn', `news title exceeds max length of ${constants_LIMITS.MAX_NEWS_TITLE_LENGTH}`);
-                        this.err(`news title exceeds max length of ${constants_LIMITS.MAX_NEWS_TITLE_LENGTH}`);
-                    }
-                    break;
-                case TagNames['image:caption']:
-                    if (!currentImage.caption) {
-                        currentImage.caption =
-                            text.length <= constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH
-                                ? text
-                                : text.substring(0, constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH);
-                        if (text.length > constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH) {
-                            this.logger('warn', `image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
-                            this.err(`image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
-                        }
-                    }
-                    else if (currentImage.caption.length + text.length <=
-                        constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH) {
-                        currentImage.caption += text;
-                    }
-                    else {
-                        this.logger('warn', `image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
-                        this.err(`image caption exceeds max length of ${constants_LIMITS.MAX_IMAGE_CAPTION_LENGTH}`);
-                    }
-                    break;
-                case TagNames['image:title']:
-                    if (!currentImage.title) {
-                        currentImage.title =
-                            text.length <= constants_LIMITS.MAX_IMAGE_TITLE_LENGTH
-                                ? text
-                                : text.substring(0, constants_LIMITS.MAX_IMAGE_TITLE_LENGTH);
-                        if (text.length > constants_LIMITS.MAX_IMAGE_TITLE_LENGTH) {
-                            this.logger('warn', `image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
-                            this.err(`image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
-                        }
-                    }
-                    else if (currentImage.title.length + text.length <=
-                        constants_LIMITS.MAX_IMAGE_TITLE_LENGTH) {
-                        currentImage.title += text;
-                    }
-                    else {
-                        this.logger('warn', `image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
-                        this.err(`image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
-                    }
-                    break;
-                default:
-                    this.logger('log', 'unhandled cdata for tag:', currentTag);
-                    this.err(`unhandled cdata for tag: ${currentTag}`);
-                    break;
-            }
-        });
-        this.saxStream.on('attribute', (attr) => {
-            switch (currentTag) {
-                case TagNames['urlset']:
-                case TagNames['xhtml:link']:
-                case TagNames['video:id']:
-                    break;
-                case TagNames['video:restriction']:
-                    if (attr.name === 'relationship' && isAllowDeny(attr.value)) {
-                        currentVideo['restriction:relationship'] = attr.value;
-                    }
-                    else {
-                        this.logger('log', 'unhandled attr', currentTag, attr.name);
-                        this.err(`unhandled attr: ${currentTag} ${attr.name}`);
-                    }
-                    break;
-                case TagNames['video:price']:
-                    if (attr.name === 'type' && isPriceType(attr.value)) {
-                        currentVideo['price:type'] = attr.value;
-                    }
-                    else if (attr.name === 'currency') {
-                        currentVideo['price:currency'] = attr.value;
-                    }
-                    else if (attr.name === 'resolution' && isResolution(attr.value)) {
-                        currentVideo['price:resolution'] = attr.value;
-                    }
-                    else {
-                        this.logger('log', 'unhandled attr for video:price', attr.name);
-                        this.err(`unhandled attr: ${currentTag} ${attr.name}`);
-                    }
-                    break;
-                case TagNames['video:player_loc']:
-                    if (attr.name === 'autoplay') {
-                        currentVideo['player_loc:autoplay'] = attr.value;
-                    }
-                    else if (attr.name === 'allow_embed' && isValidYesNo(attr.value)) {
-                        currentVideo['player_loc:allow_embed'] = attr.value;
-                    }
-                    else {
-                        this.logger('log', 'unhandled attr for video:player_loc', attr.name);
-                        this.err(`unhandled attr: ${currentTag} ${attr.name}`);
-                    }
-                    break;
-                case TagNames['video:platform']:
-                    if (attr.name === 'relationship' && isAllowDeny(attr.value)) {
-                        currentVideo['platform:relationship'] = attr.value;
-                    }
-                    else {
-                        this.logger('log', 'unhandled attr for video:platform', attr.name, attr.value);
-                        this.err(`unhandled attr: ${currentTag} ${attr.name} ${attr.value}`);
-                    }
-                    break;
-                case TagNames['video:gallery_loc']:
-                    if (attr.name === 'title') {
-                        currentVideo['gallery_loc:title'] = attr.value;
-                    }
-                    else {
-                        this.logger('log', 'unhandled attr for video:galler_loc', attr.name);
-                        this.err(`unhandled attr: ${currentTag} ${attr.name}`);
-                    }
-                    break;
-                case TagNames['video:uploader']:
-                    if (attr.name === 'info') {
-                        currentVideo['uploader:info'] = attr.value;
-                    }
-                    else {
-                        this.logger('log', 'unhandled attr for video:uploader', attr.name);
-                        this.err(`unhandled attr: ${currentTag} ${attr.name}`);
-                    }
-                    break;
-                default:
+                }
+                else if (this.currentImage.title.length + text.length <=
+                    constants_LIMITS.MAX_IMAGE_TITLE_LENGTH) {
+                    this.currentImage.title += text;
+                }
+                else {
+                    this.report('warn', `image title exceeds max length of ${constants_LIMITS.MAX_IMAGE_TITLE_LENGTH}`);
+                }
+                break;
+            default:
+                this.logger('log', 'unhandled text for tag:', tag, `'${text}'`);
+                this.err(`unhandled text for tag: ${tag} '${text}'`);
+                break;
+        }
+    }
+    /** Check a yes/no value, reporting it if it is invalid */
+    isYesNo(field, value) {
+        if (isValidYesNo(value)) {
+            return true;
+        }
+        this.report('warn', `Invalid video ${field} "${value}" - expected yes or no`);
+        return false;
+    }
+    onAttribute(currentTag, attr) {
+        switch (currentTag) {
+            case TagNames['urlset']:
+            case TagNames['xhtml:link']:
+            case TagNames['video:id']:
+                break;
+            case TagNames['video:restriction']:
+                if (attr.name === 'relationship' && isAllowDeny(attr.value)) {
+                    this.currentVideo['restriction:relationship'] = attr.value;
+                }
+                else {
                     this.logger('log', 'unhandled attr', currentTag, attr.name);
                     this.err(`unhandled attr: ${currentTag} ${attr.name}`);
-            }
-        });
-        this.saxStream.on('closetag', (tag) => {
-            switch (tag) {
-                case TagNames.url:
-                    this.urlCount++;
-                    if (this.urlCount > constants_LIMITS.MAX_URL_ENTRIES) {
-                        this.logger('error', `Sitemap exceeds maximum of ${constants_LIMITS.MAX_URL_ENTRIES} URLs`);
-                        this.err(`Sitemap exceeds maximum of ${constants_LIMITS.MAX_URL_ENTRIES} URLs`);
-                        currentItem = tagTemplate();
-                        break;
+                }
+                break;
+            case TagNames['video:price']:
+                if (attr.name === 'type' && isPriceType(attr.value)) {
+                    this.currentVideo['price:type'] = attr.value;
+                }
+                else if (attr.name === 'currency') {
+                    this.currentVideo['price:currency'] = attr.value;
+                }
+                else if (attr.name === 'resolution' && isResolution(attr.value)) {
+                    this.currentVideo['price:resolution'] = attr.value;
+                }
+                else {
+                    this.logger('log', 'unhandled attr for video:price', attr.name);
+                    this.err(`unhandled attr: ${currentTag} ${attr.name}`);
+                }
+                break;
+            case TagNames['video:player_loc']:
+                if (attr.name === 'autoplay') {
+                    this.currentVideo['player_loc:autoplay'] = attr.value;
+                }
+                else if (attr.name === 'allow_embed') {
+                    const allowEmbed = attr.value.trim();
+                    if (this.isYesNo('allow_embed', allowEmbed)) {
+                        this.currentVideo['player_loc:allow_embed'] = allowEmbed;
                     }
-                    this.push(currentItem);
-                    currentItem = tagTemplate();
-                    break;
-                case TagNames['video:video']:
-                    if (currentItem.video.length < constants_LIMITS.MAX_VIDEOS_PER_URL) {
-                        currentItem.video.push(currentVideo);
-                    }
-                    else {
-                        this.logger('warn', `URL has too many videos (max ${constants_LIMITS.MAX_VIDEOS_PER_URL})`);
-                        this.err(`URL has too many videos (max ${constants_LIMITS.MAX_VIDEOS_PER_URL})`);
-                    }
-                    currentVideo = videoTemplate();
-                    break;
-                case TagNames['image:image']:
-                    if (currentItem.img.length < constants_LIMITS.MAX_IMAGES_PER_URL) {
-                        currentItem.img.push(currentImage);
-                    }
-                    else {
-                        this.logger('warn', `URL has too many images (max ${constants_LIMITS.MAX_IMAGES_PER_URL})`);
-                        this.err(`URL has too many images (max ${constants_LIMITS.MAX_IMAGES_PER_URL})`);
-                    }
-                    currentImage = { ...imageTemplate };
-                    break;
-                case TagNames['xhtml:link']:
-                    if (!dontpushCurrentLink) {
-                        if (currentItem.links.length < constants_LIMITS.MAX_LINKS_PER_URL) {
-                            currentItem.links.push(currentLink);
-                        }
-                        else {
-                            this.logger('warn', `URL has too many links (max ${constants_LIMITS.MAX_LINKS_PER_URL})`);
-                            this.err(`URL has too many links (max ${constants_LIMITS.MAX_LINKS_PER_URL})`);
-                        }
-                    }
-                    currentLink = { ...linkTemplate };
-                    dontpushCurrentLink = false; // Reset flag for next link
-                    break;
-                default:
-                    break;
-            }
-        });
-    }
-    _transform(data, encoding, callback) {
-        try {
-            const cb = () => callback(this.level === ErrorLevel.THROW && this.errors.length > 0
-                ? this.errors[0]
-                : null);
-            // correcting the type here can be done without making it a breaking change
-            // TODO fix this
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-ignore
-            if (!this.saxStream.write(data, encoding)) {
-                this.saxStream.once('drain', cb);
-            }
-            else {
-                process.nextTick(cb);
-            }
-        }
-        catch (error) {
-            callback(error);
+                }
+                else {
+                    this.logger('log', 'unhandled attr for video:player_loc', attr.name);
+                    this.err(`unhandled attr: ${currentTag} ${attr.name}`);
+                }
+                break;
+            case TagNames['video:platform']:
+                if (attr.name === 'relationship' && isAllowDeny(attr.value)) {
+                    this.currentVideo['platform:relationship'] = attr.value;
+                }
+                else {
+                    this.logger('log', 'unhandled attr for video:platform', attr.name, attr.value);
+                    this.err(`unhandled attr: ${currentTag} ${attr.name} ${attr.value}`);
+                }
+                break;
+            case TagNames['video:gallery_loc']:
+                if (attr.name === 'title') {
+                    this.currentVideo['gallery_loc:title'] = attr.value;
+                }
+                else {
+                    this.logger('log', 'unhandled attr for video:galler_loc', attr.name);
+                    this.err(`unhandled attr: ${currentTag} ${attr.name}`);
+                }
+                break;
+            case TagNames['video:uploader']:
+                if (attr.name === 'info') {
+                    this.currentVideo['uploader:info'] = attr.value;
+                }
+                else {
+                    this.logger('log', 'unhandled attr for video:uploader', attr.name);
+                    this.err(`unhandled attr: ${currentTag} ${attr.name}`);
+                }
+                break;
+            default:
+                this.logger('log', 'unhandled attr', currentTag, attr.name);
+                this.err(`unhandled attr: ${currentTag} ${attr.name}`);
         }
     }
-    err(msg) {
-        this.errorCount++;
-        if (this.errors.length < constants_LIMITS.MAX_PARSER_ERRORS) {
-            this.errors.push(new Error(msg));
+    onCloseTag(tag) {
+        switch (tag) {
+            case TagNames.url:
+                this.emitEntry(this.currentItem);
+                this.currentItem = tagTemplate();
+                break;
+            case TagNames['video:video']:
+                if (this.currentItem.video.length < constants_LIMITS.MAX_VIDEOS_PER_URL) {
+                    this.currentItem.video.push(this.currentVideo);
+                }
+                else {
+                    this.report('warn', `URL has too many videos (max ${constants_LIMITS.MAX_VIDEOS_PER_URL})`);
+                }
+                this.currentVideo = videoTemplate();
+                break;
+            case TagNames['image:image']:
+                if (this.currentItem.img.length < constants_LIMITS.MAX_IMAGES_PER_URL) {
+                    this.currentItem.img.push(this.currentImage);
+                }
+                else {
+                    this.report('warn', `URL has too many images (max ${constants_LIMITS.MAX_IMAGES_PER_URL})`);
+                }
+                this.currentImage = { ...imageTemplate };
+                break;
+            case TagNames['xhtml:link']:
+                if (!this.dontpushCurrentLink) {
+                    if (this.currentItem.links.length < constants_LIMITS.MAX_LINKS_PER_URL) {
+                        this.currentItem.links.push(this.currentLink);
+                    }
+                    else {
+                        this.report('warn', `URL has too many links (max ${constants_LIMITS.MAX_LINKS_PER_URL})`);
+                    }
+                }
+                this.currentLink = { ...linkTemplate };
+                this.dontpushCurrentLink = false; // Reset flag for next link
+                break;
+            default:
+                break;
         }
     }
 }
@@ -143118,30 +144393,25 @@ class XMLToSitemapItemStream extends external_node_stream_.Transform {
   Read xml and resolve with the configuration that would produce it or reject with
   an error
   ```
-  const { createReadStream } = require('fs')
-  const { parseSitemap, createSitemap } = require('sitemap')
-  parseSitemap(createReadStream('./example.xml')).then(
-    // produces the same xml
-    // you can, of course, more practically modify it or store it
-    (xmlConfig) => console.log(createSitemap(xmlConfig).toString()),
-    (err) => console.log(err)
-  )
+  import { createReadStream } from 'fs'
+  import { Readable } from 'stream'
+  import { parseSitemap, SitemapStream, streamToPromise } from 'sitemap'
+  const items = await parseSitemap(createReadStream('./example.xml'))
+  // produces the same xml
+  // you can, of course, more practically modify it or store it
+  const sms = new SitemapStream()
+  Readable.from(items).pipe(sms)
+  console.log((await streamToPromise(sms)).toString())
   ```
+  Once the sitemap passes 50,000 `<url>` entries, parsing stops: `xml` is
+  destroyed and the promise resolves with the first 50,000 items.
   @param {Readable} xml what to parse
-  @return {Promise<SitemapItem[]>} resolves with list of sitemap items that can be fed into a SitemapStream. Rejects with an Error object.
+  @return {Promise<SitemapItem[]>} resolves with list of sitemap items that can be fed into a SitemapStream. Rejects with an Error object if `xml` or the parser fails, including on truncated XML.
  */
 async function parseSitemap(xml) {
-    const urls = [];
-    return new Promise((resolve, reject) => {
-        xml
-            .pipe(new XMLToSitemapItemStream())
-            .on('data', (smi) => urls.push(smi))
-            .on('end', () => {
-            resolve(urls);
-        })
-            .on('error', (error) => {
-            reject(error);
-        });
+    const parser = new XMLToSitemapItemStream();
+    return collectEntries(xml, parser, (max) => {
+        parser.logger('error', `Sitemap exceeds maximum of ${max} URLs; ignoring the rest`);
     });
 }
 const defaultObjectStreamOpts = {
@@ -143187,7 +144457,7 @@ class ObjectStreamToJSON extends external_node_stream_.Transform {
     }
 }
 
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/sitemap-index-parser.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/sitemap-index-parser.js
 
 
 
@@ -143202,211 +144472,104 @@ function sitemap_index_parser_tagTemplate() {
         url: '',
     };
 }
-const sitemap_index_parser_defaultLogger = (level, ...message) => console[level](...message);
-const sitemap_index_parser_defaultStreamOpts = {
-    logger: sitemap_index_parser_defaultLogger,
-};
+const sitemap_index_parser_defaultStreamOpts = {};
 /**
  * Takes a stream of xml and transforms it into a stream of IndexItems
  * Use this to parse existing sitemap indices into config options compatible with this library
+ *
+ * Emits `'maxEntriesExceeded'` (with the cap) once, when the first entry past
+ * `maxEntries` is seen. If nothing listens for that event, the stream logs the
+ * overflow through its logger instead.
  */
-class XMLToSitemapIndexStream extends external_node_stream_.Transform {
-    level;
-    logger;
-    error;
-    saxStream;
+class XMLToSitemapIndexStream extends SaxParserStream {
+    currentItem = sitemap_index_parser_tagTemplate();
     constructor(opts = sitemap_index_parser_defaultStreamOpts) {
-        opts.objectMode = true;
-        super(opts);
-        this.error = null;
-        this.saxStream = sax.createStream(true, {
-            xmlns: true,
-            // @ts-expect-error - SAX types don't include strictEntities option
-            strictEntities: true,
-            trim: true,
-        });
-        this.level = opts.level || ErrorLevel.WARN;
-        if (this.level !== ErrorLevel.SILENT && opts.logger !== false) {
-            this.logger = opts.logger ?? sitemap_index_parser_defaultLogger;
-        }
-        else {
-            this.logger = () => undefined;
-        }
-        let currentItem = sitemap_index_parser_tagTemplate();
-        let currentTag;
-        this.saxStream.on('opentagstart', (tag) => {
-            currentTag = tag.name;
-        });
-        this.saxStream.on('opentag', (tag) => {
-            if (!sitemap_index_parser_isValidTagName(tag.name)) {
-                this.logger('warn', 'unhandled tag', tag.name);
-                this.err(`unhandled tag: ${tag.name}`);
-            }
-        });
-        this.saxStream.on('text', (text) => {
-            switch (currentTag) {
-                case IndexTagNames.loc:
-                    // Validate URL for security: prevents protocol injection, checks length limits
-                    try {
-                        validation_validateURL(text, 'Sitemap index URL');
-                        currentItem.url = text;
-                    }
-                    catch (error) {
-                        const errMsg = error instanceof Error ? error.message : String(error);
-                        this.logger('warn', 'Invalid URL in sitemap index:', errMsg);
-                        this.err(`Invalid URL in sitemap index: ${errMsg}`);
-                    }
-                    break;
-                case IndexTagNames.lastmod:
-                    // Validate date format for security and spec compliance
-                    if (text && !constants_LIMITS.ISO_DATE_REGEX.test(text)) {
-                        this.logger('warn', 'Invalid lastmod date format in sitemap index:', text);
-                        this.err(`Invalid lastmod date format: ${text}`);
-                    }
-                    else {
-                        currentItem.lastmod = text;
-                    }
-                    break;
-                default:
-                    this.logger('log', 'unhandled text for tag:', currentTag, `'${text}'`);
-                    this.err(`unhandled text for tag: ${currentTag} '${text}'`);
-                    break;
-            }
-        });
-        this.saxStream.on('cdata', (text) => {
-            switch (currentTag) {
-                case IndexTagNames.loc:
-                    // Validate URL for security: prevents protocol injection, checks length limits
-                    try {
-                        validation_validateURL(text, 'Sitemap index URL');
-                        currentItem.url = text;
-                    }
-                    catch (error) {
-                        const errMsg = error instanceof Error ? error.message : String(error);
-                        this.logger('warn', 'Invalid URL in sitemap index:', errMsg);
-                        this.err(`Invalid URL in sitemap index: ${errMsg}`);
-                    }
-                    break;
-                case IndexTagNames.lastmod:
-                    // Validate date format for security and spec compliance
-                    if (text && !constants_LIMITS.ISO_DATE_REGEX.test(text)) {
-                        this.logger('warn', 'Invalid lastmod date format in sitemap index:', text);
-                        this.err(`Invalid lastmod date format: ${text}`);
-                    }
-                    else {
-                        currentItem.lastmod = text;
-                    }
-                    break;
-                default:
-                    this.logger('log', 'unhandled cdata for tag:', currentTag);
-                    this.err(`unhandled cdata for tag: ${currentTag}`);
-                    break;
-            }
-        });
-        this.saxStream.on('attribute', (attr) => {
-            switch (currentTag) {
-                case IndexTagNames.sitemapindex:
-                    break;
-                default:
-                    this.logger('log', 'unhandled attr', currentTag, attr.name);
-                    this.err(`unhandled attr: ${currentTag} ${attr.name}`);
-            }
-        });
-        this.saxStream.on('closetag', (tag) => {
-            switch (tag) {
-                case IndexTagNames.sitemap:
-                    // Only push items with valid URLs (non-empty after validation)
-                    if (currentItem.url) {
-                        this.push(currentItem);
-                    }
-                    currentItem = sitemap_index_parser_tagTemplate();
-                    break;
-                default:
-                    break;
-            }
+        super(opts, {
+            isKnownTag: sitemap_index_parser_isValidTagName,
+            overflowMessage: (max) => `Sitemap index exceeds maximum of ${max} entries`,
         });
     }
-    _transform(data, encoding, callback) {
-        try {
-            const cb = () => callback(this.level === ErrorLevel.THROW ? this.error : null);
-            // correcting the type here can be done without making it a breaking change
-            // TODO fix this
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-ignore
-            if (!this.saxStream.write(data, encoding)) {
-                this.saxStream.once('drain', cb);
-            }
-            else {
-                process.nextTick(cb);
-            }
-        }
-        catch (error) {
-            callback(error);
+    onCharData(tag, text) {
+        switch (tag) {
+            case IndexTagNames.loc:
+                // Validate URL for security: prevents protocol injection, checks length limits
+                {
+                    const errMsg = getURLError(text, 'Sitemap index URL');
+                    if (errMsg) {
+                        this.report('warn', `Invalid URL in sitemap index: ${errMsg}`);
+                    }
+                    else {
+                        this.currentItem.url = text;
+                    }
+                }
+                break;
+            case IndexTagNames.lastmod:
+                // Validate date format for security and spec compliance
+                if (!isValidISODate(text)) {
+                    this.report('warn', `Invalid lastmod date format in sitemap index: ${text}`);
+                }
+                else {
+                    this.currentItem.lastmod = text;
+                }
+                break;
+            default:
+                this.logger('log', 'unhandled text for tag:', tag, `'${text}'`);
+                this.err(`unhandled text for tag: ${tag} '${text}'`);
+                break;
         }
     }
-    err(msg) {
-        if (!this.error)
-            this.error = new Error(msg);
+    onAttribute(currentTag, attr) {
+        switch (currentTag) {
+            case IndexTagNames.sitemapindex:
+                break;
+            default:
+                this.logger('log', 'unhandled attr', currentTag, attr.name);
+                this.err(`unhandled attr: ${currentTag} ${attr.name}`);
+        }
+    }
+    onCloseTag(tag) {
+        if (tag === IndexTagNames.sitemap) {
+            // Only emit items with valid URLs (non-empty after validation). Invalid
+            // ones were already reported and don't count toward maxEntries.
+            if (this.currentItem.url) {
+                this.emitEntry(this.currentItem);
+            }
+            this.currentItem = sitemap_index_parser_tagTemplate();
+        }
     }
 }
 /**
   Read xml and resolve with the configuration that would produce it or reject with
   an error
   ```
-  const { createReadStream } = require('fs')
-  const { parseSitemapIndex, createSitemap } = require('sitemap')
-  parseSitemapIndex(createReadStream('./example-index.xml')).then(
-    // produces the same xml
-    // you can, of course, more practically modify it or store it
-    (xmlConfig) => console.log(createSitemap(xmlConfig).toString()),
-    (err) => console.log(err)
-  )
+  import { createReadStream } from 'fs'
+  import { Readable } from 'stream'
+  import { parseSitemapIndex, SitemapIndexStream, streamToPromise } from 'sitemap'
+  const items = await parseSitemapIndex(createReadStream('./example-index.xml'))
+  // produces the same xml
+  // you can, of course, more practically modify it or store it
+  const smis = new SitemapIndexStream()
+  Readable.from(items).pipe(smis)
+  console.log((await streamToPromise(smis)).toString())
   ```
   @param {Readable} xml what to parse
-  @param {number} maxEntries Maximum number of sitemap entries to parse (default: 50,000 per sitemaps.org spec)
+  @param {number} maxEntries Maximum number of sitemap entries to parse (default: 50,000 per sitemaps.org spec).
+    Values above 50,000 have no effect: the spec caps a sitemap index at 50,000 entries, and larger sets must be split.
+    0 rejects on the first entry. Anything other than a non-negative integer or Infinity rejects immediately.
   @return {Promise<IndexItem[]>} resolves with list of index items that can be fed into a SitemapIndexStream. Rejects with an Error object.
  */
 async function parseSitemapIndex(xml, maxEntries = LIMITS.MAX_SITEMAP_ITEM_LIMIT) {
-    const urls = [];
-    return new Promise((resolve, reject) => {
-        let settled = false;
-        const parser = new XMLToSitemapIndexStream();
-        // Handle source stream errors (prevents unhandled error events on xml)
-        xml.on('error', (error) => {
-            if (!settled) {
-                settled = true;
-                reject(error);
-            }
-        });
-        xml
-            .pipe(parser)
-            .on('data', (smi) => {
-            if (settled)
-                return;
-            // Security: Prevent memory exhaustion by limiting number of entries
-            if (urls.length >= maxEntries) {
-                settled = true;
-                reject(new Error(`Sitemap index exceeds maximum allowed entries (${maxEntries})`));
-                // Immediately destroy both streams to stop further processing (BB-05)
-                parser.destroy();
-                xml.destroy();
-                return;
-            }
-            urls.push(smi);
-        })
-            .on('end', () => {
-            if (!settled) {
-                settled = true;
-                resolve(urls);
-            }
-        })
-            .on('error', (error) => {
-            if (!settled) {
-                settled = true;
-                reject(error);
-            }
-        });
-    });
+    if (!isValidMaxEntries(maxEntries)) {
+        // Release the source before rejecting; nothing else will read it
+        xml.destroy();
+        throw new Error(`maxEntries must be a non-negative integer or Infinity, got ${maxEntries}`);
+    }
+    // The spec caps an index at 50,000 entries, so a larger maxEntries has no
+    // effect. The stream drops entries past this cap instead of pushing them.
+    const cap = Math.min(maxEntries, LIMITS.MAX_SITEMAP_ITEM_LIMIT);
+    // Listening for the overflow also stops the parser logging it, since this
+    // rejection already reports it.
+    return collectEntries(xml, new XMLToSitemapIndexStream({ maxEntries: cap }), () => new Error(`Sitemap index exceeds maximum allowed entries (${cap})`));
 }
 const sitemap_index_parser_defaultObjectStreamOpts = {
     lineSeparated: false,
@@ -143451,11 +144614,8 @@ class IndexObjectStreamToJSON extends external_node_stream_.Transform {
     }
 }
 
-// EXTERNAL MODULE: external "node:zlib"
-var external_node_zlib_ = __nccwpck_require__(8522);
-;// CONCATENATED MODULE: external "node:stream/promises"
-const promises_namespaceObject = require("node:stream/promises");
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/lib/sitemap-simple.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/lib/sitemap-simple.js
+
 
 
 
@@ -143480,7 +144640,7 @@ const promises_namespaceObject = require("node:stream/promises");
  * @throws {Error} If sourceData type is not supported
  */
 const simpleSitemapAndIndex = async ({ hostname, sitemapHostname = hostname, // if different
-sourceData, destinationDir, limit = 50000, gzip = true, publicBasePath = './', xslUrl, }) => {
+sourceData, destinationDir, limit = DEFAULT_SITEMAP_ITEM_LIMIT, gzip = true, publicBasePath = './', xslUrl, logger, }) => {
     // Validate all inputs upfront
     validateURL(hostname, 'hostname');
     validateURL(sitemapHostname, 'sitemapHostname');
@@ -143495,7 +144655,7 @@ sourceData, destinationDir, limit = 50000, gzip = true, publicBasePath = './', x
         await promises.mkdir(destinationDir, { recursive: true });
     }
     catch (err) {
-        throw new Error(`Failed to create destination directory "${destinationDir}": ${err instanceof Error ? err.message : String(err)}`);
+        throw new Error(`Failed to create destination directory "${destinationDir}": ${errorMessage(err)}`, { cause: err });
     }
     // Normalize publicBasePath (don't mutate the parameter)
     const normalizedPublicBasePath = publicBasePath.endsWith('/')
@@ -143503,34 +144663,23 @@ sourceData, destinationDir, limit = 50000, gzip = true, publicBasePath = './', x
         : publicBasePath + '/';
     const sitemapAndIndexStream = new SitemapAndIndexStream({
         limit,
-        getSitemapStream: (i) => {
-            const sitemapStream = new SitemapStream({
-                hostname,
-                xslUrl,
-            });
-            const path = `./sitemap-${i}.xml`;
-            const writePath = resolve(destinationDir, path + (gzip ? '.gz' : ''));
-            // Construct public path for the sitemap index
-            const publicPath = normalize(normalizedPublicBasePath + path);
-            // Construct the URL with proper error handling
-            let sitemapUrl;
-            try {
-                sitemapUrl = new URL(`${publicPath}${gzip ? '.gz' : ''}`, sitemapHostname).toString();
-            }
-            catch (err) {
-                throw new Error(`Failed to construct sitemap URL for index ${i}: ${err instanceof Error ? err.message : String(err)}`);
-            }
-            let writeStream;
-            if (gzip) {
-                writeStream = sitemapStream
-                    .pipe(createGzip()) // compress the output of the sitemap
-                    .pipe(createWriteStream(writePath)); // write it to sitemap-NUMBER.xml
-            }
-            else {
-                writeStream = sitemapStream.pipe(createWriteStream(writePath)); // write it to sitemap-NUMBER.xml
-            }
-            return [sitemapUrl, sitemapStream, writeStream];
-        },
+        logger,
+        getSitemapStream: (i) => openSitemapFile(i, new SitemapStream({ hostname, xslUrl, logger }), {
+            destinationDir,
+            gzip,
+            toURL: (fileName) => {
+                // Construct public path for the sitemap index
+                const publicPath = normalize(`${normalizedPublicBasePath}./${fileName}`);
+                try {
+                    return new URL(publicPath, sitemapHostname).toString();
+                }
+                catch (err) {
+                    throw new Error(`Failed to construct sitemap URL for index ${i}: ${errorMessage(err)}`, { cause: err });
+                }
+            },
+            urlParamName: 'sitemap URL',
+            onError: (err) => sitemapAndIndexStream.destroy(err),
+        }),
     });
     // Handle different sourceData types with proper error handling
     let src;
@@ -143539,7 +144688,7 @@ sourceData, destinationDir, limit = 50000, gzip = true, publicBasePath = './', x
             src = lineSeparatedURLsToSitemapOptions(createReadStream(sourceData));
         }
         catch (err) {
-            throw new Error(`Failed to read sourceData file "${sourceData}": ${err instanceof Error ? err.message : String(err)}`);
+            throw new Error(`Failed to read sourceData file "${sourceData}": ${errorMessage(err)}`, { cause: err });
         }
     }
     else if (sourceData instanceof Readable) {
@@ -143561,12 +144710,14 @@ sourceData, destinationDir, limit = 50000, gzip = true, publicBasePath = './', x
         }
     }
     catch (err) {
-        throw new Error(`Failed to write sitemap files: ${err instanceof Error ? err.message : String(err)}`);
+        throw new Error(`Failed to write sitemap files: ${errorMessage(err)}`, {
+            cause: err,
+        });
     }
 };
 /* harmony default export */ const sitemap_simple = ((/* unused pure expression or super */ null && (simpleSitemapAndIndex)));
 
-;// CONCATENATED MODULE: ./node_modules/sitemap/dist/esm/index.js
+;// CONCATENATED MODULE: ./node_modules/sitemap/dist/index.js
 /*!
  * Sitemap
  * Copyright(c) 2011 Eugene Kalinin
@@ -143575,7 +144726,12 @@ sourceData, destinationDir, limit = 50000, gzip = true, publicBasePath = './', x
 
 
 
+// Listed explicitly, like the types below, so a new error class is public
+// only once it is added here
 
+// Listed explicitly rather than `export *`, so types.ts can hold internal types
+// (such as SitemapFileOptions) without making them public API. IndexTagNames
+// and the parser options are exported with their modules below.
 
 
 
