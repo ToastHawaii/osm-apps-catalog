@@ -158,7 +158,11 @@ export function LanguageDisplay({ app }: { app: App }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button
+          className="break-words whitespace-normal h-auto py-1"
+          variant="outline"
+          size="sm"
+        >
           {findIgnoreCase(userLanguages, app.cache.languages)
             ? t("app.inUserLanguage", {
                 language: findIgnoreCase(userLanguages, app.cache.languages),
