@@ -1,7 +1,9 @@
 export const SupportedLanguages = [
   "en",
   "ar",
+  "bg",
   "cs",
+  "da",
   "de",
   "el",
   "es",
@@ -20,6 +22,7 @@ export const SupportedLanguages = [
   "ru",
   "sv",
   "ta",
+  "th",
   "tr",
   "uk",
   "zh-hans",

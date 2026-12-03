@@ -74,6 +74,7 @@
     "actions:collect-osm-apps:build": "npx ncc build actions/collect-osm-apps/index.ts -o dist/actions/collect-osm-apps",
     "actions:collect-osm-apps-translations:start": "npx local-action actions/collect-osm-apps-translations main.ts .env",
     "actions:collect-osm-apps-translations:build": "npx ncc build actions/collect-osm-apps-translations/index.ts -o dist/actions/collect-osm-apps-translations",
+    "convert:template-data": "tsx scripts/convert-template-data.ts",
     "lint": "oxlint src && prettier --check 'src/**/*.{ts,tsx}'",
     "lint:fix": "oxlint src --fix && prettier --write 'src/**/*.{ts,tsx}'",
     "type-check": "tsc"
