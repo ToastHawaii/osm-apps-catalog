@@ -1,1 +1,153 @@
-{}
+{
+  "lang": {
+    "label": "ภาษาแม่แบบ",
+    "description": "ภาษาที่ข้อความแม่แบบจะถูกแสดง"
+  },
+  "name": {
+    "label": "ชื่อ",
+    "description": "ชื่อทางการ หรือชื่อที่พบมากที่สุด"
+  },
+  "status": { "label": "สถานะ", "description": "สถานะปัจจุบันของโครงการ" },
+  "license": {
+    "label": "สัญญาอนุญาต",
+    "description": "มีสัญญาอนุญาตเสรีประเภทใด หรือเป็นซอฟต์แวร์ที่เป็นกรรมสิทธิ์?"
+  },
+  "price": {
+    "label": "ราคา",
+    "description": "มีค่าใช้จ่ายหากเป็นซอฟต์แวร์ที่เป็นกรรมสิทธิ์ หากไม่ได้ระบุราคา แสดงว่าแอปพลิเคชันใช้งานได้ฟรี"
+  },
+  "web": { "label": "ที่อยู่เว็บ" },
+  "repo": {
+    "label": "รหัสต้นฉบับ",
+    "description": "ลิงก์ URL เพื่อดูหรือดาวน์โหลดรหัสต้นฉบับ (เช่น Git รุ่นย่อย หรือ CVS)"
+  },
+  "logo": {
+    "label": "โลโก้",
+    "description": "ภาพสัญลักษณ์ของซอฟต์แวร์หรือโลโก้"
+  },
+  "screenshot": { "label": "ภาพถ่ายหน้าจอ" },
+  "description": {
+    "label": "คำอธิบาย",
+    "description": "คำอธิบายโดยย่อ สิ่งใดที่ทำให้เครื่องมือนี้แตกต่างจากเครื่องมืออื่น ๆ (โปรดเขียนคำอธิบายด้วยตนเอง โดยไม่คัดลอกมาจากเว็บไซต์)"
+  },
+  "author": {
+    "label": "ผู้เขียน",
+    "description": "ชื่อของผู้เขียน หรือลิงก์ไปยังหน้าผู้ใช้ OSM-wiki ของผู้นั้น"
+  },
+  "platform": {
+    "label": "แพลตฟอร์มที่รองรับการทำงาน",
+    "description": "รายชื่อแพลตฟอร์มที่รองรับการทำงาน"
+  },
+  "genre": { "label": "ประเภท", "description": "หมวดหมู่หลักของเครื่องมือนี้" },
+  "languages": {
+    "label": "ภาษา",
+    "description": "ภาษาที่รองรับ (รายการรหัสภาษาที่ถูกต้องโดยคั่นด้วยเครื่องหมายอัฒภาค (คอมมา)) หรือจำนวนภาษาที่รองรับ"
+  },
+  "languagesurl": {
+    "label": "URL ภาษา",
+    "description": "ลิงก์ไปยังรายการภาษาทั้งหมดที่รองรับจริง ซึ่งระบุไว้ในหน้าอื่น (เช่น หน้าพอร์ทัลสำหรับซอฟต์แวร์นั้น หรือแหล่งเก็บซอฟต์แวร์)"
+  },
+  "coverage": {
+    "label": "ขอบเขตพื้นที่",
+    "description": "ขอบเขตหรือภูมิภาคเป้าหมายของแอป รูปแบบ: \"ทวีป, ประเทศ, ภูมิภาค, ...\" หากต้องการให้ใช้งานได้ทั่วโลก ให้ระบุว่า \"Worldwide\" หรือเว้นว่างไว้"
+  },
+  "code": { "label": "โค้ด", "description": "รายชื่อภาษาโปรแกรมที่ใช้" },
+  "framework": {
+    "label": "เฟรมเวิร์ก",
+    "description": "รายการเฟรมเวิร์กที่ใช้"
+  },
+  "version": { "label": "รุ่น", "description": "รุ่นล่าสุด" },
+  "date": { "label": "วัดที่เผยแพร่", "description": "วัดที่เผยแพร่ล่าสุด" },
+  "asin": {
+    "label": "รหัสประจำตัวของ Amazon",
+    "description": "หมายเลขประจำตัวมาตรฐานของ Amazon สำหรับ Amazon Appstore สำหรับ Android"
+  },
+  "bbWorldID": {
+    "label": "รหัส BlackBerry ID",
+    "description": "รหัสแอปพลิเคชัน BlackBerry World"
+  },
+  "fDroidID": {
+    "label": "รหัส F-Droid ID",
+    "description": "รหัสแอปพลิเคชัน F-Droid"
+  },
+  "firefoxMarketplaceID": {
+    "label": "รหัส Firefox Marketplace ID",
+    "description": "รหัสแอปพลิเคชัน Mozilla Firefox Marketplace"
+  },
+  "googlePlayID": {
+    "label": "รหัส Google Play ID",
+    "description": "รหัสแอปพลิเคชัน Google Play Store"
+  },
+  "huaweiAppGalleryID": {
+    "label": "รหัส Huawei AppGallery ID",
+    "description": "รหัส HUAWEI AppGallery ID"
+  },
+  "appleStoreID": {},
+  "macAppStoreID": {},
+  "microsoftAppID": {},
+  "obtainiumLink": {},
+  "map": {},
+  "mapData": {},
+  "datasource": {},
+  "rotateMap": {},
+  "3D": {},
+  "showWebsite": {},
+  "showPhoneNumber": {},
+  "showOpeningHours": {},
+  "routing": {},
+  "createRouteManually": {},
+  "calculateRoute": {},
+  "createRouteViaWaypoints": {},
+  "profiles": {},
+  "turnRestrictions": {},
+  "calculateRouteOffline": {},
+  "routingProviders": {},
+  "avoidTraffic": {},
+  "trafficProvider": {},
+  "navigating": {},
+  "findLocation": {},
+  "findNearbyPOI": {},
+  "navToPoint": {},
+  "voice": {},
+  "keepOnRoad": {},
+  "turnLanes": {},
+  "withoutGPS": {},
+  "predefinedRoute": {},
+  "tracking": {},
+  "customInterval": {},
+  "trackFormats": {},
+  "geotagging": {},
+  "fastWayPointAdding": {},
+  "uploadGPX": {},
+  "monitoring": {},
+  "showTrack": {},
+  "showExistingTrack": {},
+  "showAltitudeDiagram": {},
+  "showDOP": {},
+  "showSatellites": {},
+  "showNMEAlive": {},
+  "showSpeed": {},
+  "sendPosition": {},
+  "addPOI": {},
+  "editPOI": {},
+  "addWay": {},
+  "editGeom": {},
+  "editTags": {},
+  "editRelations": {},
+  "viewNotes": {},
+  "createNotes": {},
+  "editNotes": {},
+  "editSource": {},
+  "offsetDBsupport": {},
+  "uploadOSMData": {},
+  "rendererOutputFormats": {},
+  "accessibility": {},
+  "textOnlyUI": {},
+  "brailleUI": {},
+  "explorerMode": {},
+  "publicTransportMode": {},
+  "dangerWarnings": {},
+  "screenReader": {},
+  "screenReaderLang": {},
+  "taginfo": {}
+}

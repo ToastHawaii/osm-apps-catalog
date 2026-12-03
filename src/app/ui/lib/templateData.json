@@ -12,6 +12,7 @@
     "price",
     "web",
     "repo",
+    "taginfo",
     "logo",
     "screenshot",
     "description",
@@ -112,6 +113,7 @@
         "hu": "Sablon nyelve",
         "sv": "Mallspråk",
         "ta": "வார்ப்புரு மொழி",
+        "th": "ภาษาแม่แบบ",
         "uk": "Мова шаблону",
         "zh-hans": "模板语言",
         "zh-hant": "模版語言"
@@ -129,6 +131,7 @@
         "it": "Lingua in cui vengono visualizzati i testi del modello.",
         "sv": "Språk som malltexterna visas på.",
         "ta": "வார்ப்புரு நூல்கள் காட்டப்படும் மொழி.",
+        "th": "ภาษาที่ข้อความแม่แบบจะถูกแสดง",
         "uk": "Мова, якою відображаються тексти шаблонів.",
         "zh-hant": "模版文字所顯示的語言。"
       },
@@ -150,6 +153,7 @@
         "it": "Nome",
         "sv": "Namn",
         "ta": "பெயர்",
+        "th": "ชื่อ",
         "uk": "Ім'я",
         "zh-hans": "名称",
         "zh-hant": "名稱"
@@ -166,6 +170,7 @@
         "it": "Nome ufficiale, o il nome più comunemente usato",
         "sv": "Officiellt namn, annars vanligast använda",
         "ta": "அதிகாரப்பூர்வ பெயர், இல்லையெனில் மிகவும் பொதுவானது",
+        "th": "ชื่อทางการ หรือชื่อที่พบมากที่สุด",
         "uk": "Офіційна назва, інакше найпоширеніша",
         "zh-hant": "正式名稱，或是最常見的名稱"
       },
@@ -186,6 +191,7 @@
         "it": "Stato attuale del progetto.",
         "sv": "Nuvarande status för projektet.",
         "ta": "திட்டத்தின் தற்போதைய நிலை.",
+        "th": "สถานะปัจจุบันของโครงการ",
         "uk": "Поточний стан проекту.",
         "zh-hans": "软件开发状态",
         "zh-hant": "目前專案的狀態。"
@@ -202,13 +208,13 @@
         "it": "Stato",
         "sv": "Status",
         "ta": "நிலை",
+        "th": "สถานะ",
         "uk": "Статус",
         "zh-hans": "状态",
         "zh-hant": "狀態"
       },
       "suggestedvalues": ["active", "unmaintained", "broken", "unfinished"],
       "type": "line",
-      "default": "active",
       "suggested": true
     },
     "license": {
@@ -223,6 +229,7 @@
         "hu": "Milyen szabad vagy tulajdonosi licenc alá tartozik?",
         "sv": "Vilken fri licens eller proprietär?",
         "ta": "என்ன இலவச உரிமம் அல்லது தனியுரிம?",
+        "th": "มีสัญญาอนุญาตเสรีประเภทใด หรือเป็นซอฟต์แวร์ที่เป็นกรรมสิทธิ์?",
         "uk": "Яка безкоштовна ліцензія чи власницька?",
         "zh-hans": "软件使用的许可条款",
         "zh-hant": "何種自由或是專屬授權條款？"
@@ -240,16 +247,17 @@
         "it": "Licenza",
         "sv": "Licens",
         "ta": "உரிமம்",
+        "th": "สัญญาอนุญาต",
         "uk": "Ліцензія",
         "zh-hans": "许可证",
         "zh-hant": "授權條款"
       },
-      "suggestedvalues": ["GPL", "BSD", "MIT", "free", "proprietary", "AGPL"],
+      "suggestedvalues": ["GPL", "BSD", "MIT", "proprietary", "AGPL"],
       "type": "line"
     },
     "price": {
       "description": {
-        "en": "Costs if proprietary. If price is empty, application is for free.",
+        "en": "Costs or pricing model.",
         "cs": "Náklady, pokud se jedná o proprietární licence. Pokud je cena prázdná, je aplikace zdarma.",
         "de": "Kosten, wenn proprietär. Wenn der Preis nicht angegeben ist, ist die Anwendung kostenlos.",
         "el": "Κόστος εαν είναι εμπορική. Αν η τιμή είναι κενή, η εφαρμογή διατίθεται δωρεάν.",
@@ -260,6 +268,7 @@
         "it": "Costi se proprietari. Se il prezzo è vuoto, l'applicazione è gratuita.",
         "sv": "Kostnader om proprietär. Om priset är tomt är ansökan gratis.",
         "ta": "உரிமையாளரின் செலவு. விலை காலியாக இருந்தால், விண்ணப்பம் இலவசமாக இருக்கும்.",
+        "th": "มีค่าใช้จ่ายหากเป็นซอฟต์แวร์ที่เป็นกรรมสิทธิ์ หากไม่ได้ระบุราคา แสดงว่าแอปพลิเคชันใช้งานได้ฟรี",
         "uk": "Вартість, якщо власна. Якщо ціна порожня, додаток безкоштовний.",
         "zh-hans": "软件收费价格",
         "zh-hant": "如果是專屬條款則價格多少。如果價格為零，則應用程式為免費。"
@@ -277,12 +286,20 @@
         "it": "Prezzo",
         "sv": "Pris",
         "ta": "விலை",
+        "th": "ราคา",
         "uk": "Ціна",
         "zh-hans": "价格",
         "zh-hant": "價格"
       },
       "type": "line",
-      "suggestedvalues": ["free", "in-app purchases", "ads"]
+      "suggestedvalues": [
+        "free",
+        "in-app purchases",
+        "ads",
+        "freemium",
+        "subscriptions",
+        "donations"
+      ]
     },
     "web": {
       "label": {
@@ -297,6 +314,7 @@
         "it": "Indirizzo web",
         "sv": "Webbadress",
         "ta": "வலை முகவரி",
+        "th": "ที่อยู่เว็บ",
         "uk": "Веб-адреса",
         "zh-hant": "網址"
       },
@@ -317,6 +335,7 @@
         "it": "Codice sorgente",
         "sv": "Källkod",
         "ta": "மூலக் குறியீடு",
+        "th": "รหัสต้นฉบับ",
         "uk": "Вихідний код",
         "zh-hans": "源代码",
         "zh-hant": "原始碼"
@@ -334,6 +353,7 @@
         "it": "URL per visualizzare o scaricare il codice sorgente (ad esempio, un repository Git, Subversion o CVS)",
         "sv": "URL för att visa eller ladda ner källkoden (till exempel ett Git, Subversion eller CVS-arkiv)",
         "ta": "மூலக் குறியீட்டைக் காண அல்லது பதிவிறக்க முகவரி (எடுத்துக்காட்டாக, ஒரு அறிவிலி, அடிபணிதல் அல்லது சி.வி.எச் களஞ்சியத்தை)",
+        "th": "ลิงก์ URL เพื่อดูหรือดาวน์โหลดรหัสต้นฉบับ (เช่น Git รุ่นย่อย หรือ CVS)",
         "uk": "URL-адреса для перегляду або завантаження вихідного коду (наприклад, репозиторій Git, Subversion або CVS)",
         "zh-hant": "檢視或是下載原始碼的連結 (例如 Git、Subversion 或是 CVS 倉儲)"
       },
@@ -353,6 +373,7 @@
         "it": "Logo",
         "sv": "Logotyp",
         "ta": "சின்னம்",
+        "th": "โลโก้",
         "uk": "Логотип",
         "zh-hant": "圖示"
       },
@@ -368,6 +389,7 @@
         "hu": "Szoftver ikonja vagy logója",
         "sv": "Programvaruikon eller logotyp",
         "ta": "மென்பொருள் சின்னம் அல்லது லோகோ",
+        "th": "ภาพสัญลักษณ์ของซอฟต์แวร์หรือโลโก้",
         "uk": "Значок або логотип програмного забезпечення",
         "zh-hans": "软件使用的图标或logo",
         "zh-hant": "軟體圖示或是logo"
@@ -386,6 +408,7 @@
         "it": "Screenshot",
         "sv": "Skärmdump",
         "ta": "திரைக்காட்சி",
+        "th": "ภาพถ่ายหน้าจอ",
         "uk": "Знімок екрана",
         "zh-hans": "截图",
         "zh-hant": "截圖"
@@ -407,6 +430,7 @@
         "it": "Descrizione",
         "sv": "Beskrivning",
         "ta": "விவரம்",
+        "th": "คำอธิบาย",
         "uk": "Опис",
         "zh-hans": "描述",
         "zh-hant": "描述"
@@ -425,6 +449,7 @@
         "it": "Breve descrizione. Cosa lo distingue da altri strumenti? (Scrivi la tua descrizione, non copiarla dal sito web)",
         "sv": "Kort beskrivning. Vad skiljer detta från andra verktyg? (Skriv din egen beskrivning, kopiera inte bara den från webbplatsen)",
         "ta": "சுருக்கமான விளக்கம். இதை மற்ற கருவிகளிலிருந்து வேறுபடுத்துவது எது? (உங்கள் சொந்த விளக்கத்தை எழுதுங்கள், வலைத்தளத்திலிருந்து நகலெடுக்க வேண்டாம்)",
+        "th": "คำอธิบายโดยย่อ สิ่งใดที่ทำให้เครื่องมือนี้แตกต่างจากเครื่องมืออื่น ๆ (โปรดเขียนคำอธิบายด้วยตนเอง โดยไม่คัดลอกมาจากเว็บไซต์)",
         "uk": "Короткий опис. Що відрізняє цей інструмент від інших? (Напишіть свій власний опис, не просто копіюйте його з вебсайту)",
         "zh-hant": "簡單敘述，與其他工具的差異在那裡？ (請寫下你自己的描述，不要直接從網站複製)"
       },
@@ -443,6 +468,7 @@
         "it": "Autore",
         "sv": "Författare",
         "ta": "நூலாசிரியர்",
+        "th": "ผู้เขียน",
         "uk": "Автор",
         "zh-hans": "作者",
         "zh-hant": "作者"
@@ -459,6 +485,7 @@
         "it": "Nome dell'autore o collegamento alla sua pagina utente di OSM-wiki",
         "sv": "Namn på författaren eller en länk till deras OSM-wiki användarsida",
         "ta": "ஆசிரியரின் பெயர் அல்லது அவர்களின் OSM-wiki பயனர் பக்கத்திற்கான இணைப்பு",
+        "th": "ชื่อของผู้เขียน หรือลิงก์ไปยังหน้าผู้ใช้ OSM-wiki ของผู้นั้น",
         "uk": "Ім'я автора або посилання на його сторінку користувача OSM-wiki",
         "zh-hant": "作者的名字或是作者 OSM-wiki 使用者頁面連結"
       },
@@ -478,6 +505,7 @@
         "it": "Elenco delle piattaforme su cui è utilizzabile.",
         "sv": "Lista över plattformar den kan köras på.",
         "ta": "அது இயங்கும் தளங்களின் பட்டியல்.",
+        "th": "รายชื่อแพลตฟอร์มที่รองรับการทำงาน",
         "uk": "Список платформ, на яких він працює.",
         "zh-hans": "软件运行的平台或操作系统",
         "zh-hant": "運作的平台清單。"
@@ -548,6 +576,7 @@
         "it": "Piattaforme supportate",
         "sv": "Plattformar som stöds",
         "ta": "ஆதரிக்கப்பட்ட தளங்கள்",
+        "th": "แพลตฟอร์มที่รองรับการทำงาน",
         "uk": "Підтримувані платформи",
         "zh-hans": "平台",
         "zh-hant": "支援的平台"
@@ -566,6 +595,7 @@
         "it": "Categoria principale di questo strumento.",
         "sv": "Huvudkategori för detta verktyg.",
         "ta": "இந்த கருவிக்கான முக்கிய வகை.",
+        "th": "หมวดหมู่หลักของเครื่องมือนี้",
         "uk": "Основна категорія для цього інструменту.",
         "zh-hant": "此工具主要的類別。"
       },
@@ -582,6 +612,7 @@
         "it": "Genere",
         "sv": "Genre",
         "ta": "வகை",
+        "th": "ประเภท",
         "uk": "Жанр",
         "zh-hans": "类别",
         "zh-hant": "類型"
@@ -611,6 +642,7 @@
         "it": "Lingue supportate (lista di codici di lingue validi separati da punto e virgola) o numero di lingue supportate",
         "sv": "Stödda språk (lista över giltiga språkkoder separerade av semikoloner) eller antal språk som stöds",
         "ta": "ஆதரிக்கப்படும் மொழிகள் (அரைக்காற்புள்ளிகளால் பிரிக்கப்பட்ட செல்லுபடியாகும் மொழிக் குறியீடுகளின் பட்டியல்) அல்லது ஆதரிக்கப்படும் மொழிகளின் எண்ணிக்கை",
+        "th": "ภาษาที่รองรับ (รายการรหัสภาษาที่ถูกต้องโดยคั่นด้วยเครื่องหมายอัฒภาค (คอมมา)) หรือจำนวนภาษาที่รองรับ",
         "uk": "Підтримувані мови (список дійсних кодів мов, розділених крапкою з комою) або кількість підтримуваних мов",
         "zh-hans": "软件支持的语言，用半角分号“;”分隔",
         "zh-hant": "支援語言 (由分號區隔的有效語言代碼清單) 或是支援語言數量"
@@ -902,6 +934,7 @@
         "it": "Lingue",
         "sv": "Språk",
         "ta": "மொழிகள்",
+        "th": "ภาษา",
         "uk": "Мови",
         "zh-hans": "语言",
         "zh-hant": "語言"
@@ -920,6 +953,7 @@
         "it": "Collegamento alla lista completa delle lingue supportate, descritte in un altra pagina (per esempio una repository o una pagina del portale per il software)",
         "sv": "Länk till den faktiska fullständiga listan över språk som stöds, beskrivs på en annan sida (t.ex. en portalsida för programvaran eller ett arkiv).",
         "ta": "மற்றொரு பக்கத்தில் விவரிக்கப்பட்டுள்ள, ஆதரிக்கப்படும் மொழிகளின் உண்மையான முழு பட்டியலுக்கான இணைப்பு (எ.கா. மென்பொருளுக்கான போர்ட்டல் பக்கம் அல்லது களஞ்சியம்).",
+        "th": "ลิงก์ไปยังรายการภาษาทั้งหมดที่รองรับจริง ซึ่งระบุไว้ในหน้าอื่น (เช่น หน้าพอร์ทัลสำหรับซอฟต์แวร์นั้น หรือแหล่งเก็บซอฟต์แวร์)",
         "uk": "Посилання на повний список підтримуваних мов, описаний на іншій сторінці (наприклад, сторінка порталу програмного забезпечення або репозиторій).",
         "zh-hant": "完整實際的支援語言清單的連結，描述則在其他頁面 (例如軟體的平台頁面，或是倉儲庫)。"
       },
@@ -934,6 +968,7 @@
         "hu": "Nyelvek URL-je",
         "sv": "Språk URL",
         "ta": "மொழிகள் முகவரி",
+        "th": "URL ภาษา",
         "uk": "URL-адреса мов",
         "zh-hant": "語言連結"
       },
@@ -941,7 +976,7 @@
     },
     "coverage": {
       "description": {
-        "en": "Coverage or target region of the app. Formatting: \"Continent, Country, Region, ...\". Use \"Worldwide\" or leave it empty for global use.",
+        "en": "Coverage or target region of the app. Formatting: \"Continent, Country, Region, ...\". Use \"Worldwide\" for global use.",
         "cs": "Pokrytí nebo cílová oblast aplikace. Formátování: \"Kontinent, země, region, ...\". Pro globální použití použijte \"Worldwide\" nebo jej nechte prázdný.",
         "de": "Abdeckung oder Zielregion der App. Formatierung: „Kontinent, Land, Region, ...“. Verwende „Weltweit“ oder lass es leer, wenn du es global verwenden willst.",
         "el": "Κάλυψη ή περιοχή-στόχος της εφαρμογής. Της μορφής: \"Ήπειρος, Χώρα, Περιφέρεια, ...\". Χρησιμοποιήστε \"Παγκόσμια\" ή αφήστε το κενό για παγκόσμια χρήση.",
@@ -952,6 +987,7 @@
         "it": "Copertura o regione per cui l'app è destinata. Formato: \"Continente, Nazione, Regione, ...\". Usa \"Worldwide\" o lascia vuoto per un uso globale.",
         "sv": "Täckning eller målregion i appen. Formatering: \"Kontinent, land, region, ...\" Använd \"Worldwide\" eller lämna den tom för global användning.",
         "ta": "பயன்பாட்டின் பாதுகாப்பு அல்லது இலக்கு பகுதி. வடிவமைப்பு: \"கண்டம், நாடு, பகுதி, ...\". \"உலகளவில்\" பயன்படுத்தவும் அல்லது உலகளாவிய பயன்பாட்டிற்காக காலியாக விடவும்.",
+        "th": "ขอบเขตหรือภูมิภาคเป้าหมายของแอป รูปแบบ: \"ทวีป, ประเทศ, ภูมิภาค, ...\" หากต้องการให้ใช้งานได้ทั่วโลก ให้ระบุว่า \"Worldwide\" หรือเว้นว่างไว้",
         "uk": "Охоплення або цільовий регіон програми. Форматування: «Континент, Країна, Регіон тощо». Використовуйте «Увесь світ» або залиште поле порожнім для глобального використання.",
         "zh-hant": "app 的範圍或是目標地區：「大陸、國家、地區等等。」使用「全球」或是留空白則表示能夠全球使用。"
       },
@@ -968,10 +1004,10 @@
         "it": "Copertura",
         "sv": "Täckning",
         "ta": "பாதுகாப்பு",
+        "th": "ขอบเขตพื้นที่",
         "uk": "Покриття",
         "zh-hant": "範圍"
       },
-      "default": "Worldwide",
       "type": "line"
     },
     "code": {
@@ -987,6 +1023,7 @@
         "it": "Lista dei linguaggi di programmazione utilizzati.",
         "sv": "Lista över programmeringsspråk som används.",
         "ta": "பயன்படுத்தப்படும் நிரலாக்க மொழிகளின் பட்டியல்.",
+        "th": "รายชื่อภาษาโปรแกรมที่ใช้",
         "uk": "Список використовуваних мов програмування.",
         "zh-hant": "使用的程式語言清單。"
       },
@@ -1027,6 +1064,7 @@
         "it": "Codice",
         "sv": "Kodkod",
         "ta": "குறியீடு",
+        "th": "โค้ด",
         "uk": "Код",
         "zh-hant": "程式碼"
       }
@@ -1044,6 +1082,7 @@
         "it": "Lista di framework utilizzati.",
         "sv": "Förteckning över de ramverk som används.",
         "ta": "பயன்படுத்தப்படும் கட்டமைப்புகளின் பட்டியல்.",
+        "th": "รายการเฟรมเวิร์กที่ใช้",
         "uk": "Список використаних фреймворків.",
         "zh-hant": "使用的架構清單。"
       },
@@ -1061,6 +1100,7 @@
         "it": "Framework",
         "sv": "Ramverk",
         "ta": "கட்டமைப்பு",
+        "th": "เฟรมเวิร์ก",
         "uk": "Рамка",
         "zh-hant": "架構"
       },
@@ -1079,6 +1119,7 @@
         "it": "Versione",
         "sv": "Version",
         "ta": "பதிப்பு",
+        "th": "รุ่น",
         "uk": "Версія",
         "zh-hans": "版本",
         "zh-hant": "版本"
@@ -1095,6 +1136,7 @@
         "it": "Ultima versione",
         "sv": "Senaste versionen",
         "ta": "அண்மைக் கால பதிப்பு",
+        "th": "รุ่นล่าสุด",
         "uk": "Найновіша версія",
         "zh-hant": "最新版本"
       },
@@ -1114,6 +1156,7 @@
         "it": "Data di pubblicazione",
         "sv": "Utgivningsdatum",
         "ta": "வெளியீட்டு தேதி",
+        "th": "วัดที่เผยแพร่",
         "uk": "Дата випуску",
         "zh-hans": "日期",
         "zh-hant": "發佈日期"
@@ -1129,6 +1172,7 @@
         "hu": "A legutóbbi megjelenés dátuma",
         "sv": "Senaste utgivningsdatum",
         "ta": "அண்மைக் கால வெளியீட்டு தேதி",
+        "th": "วัดที่เผยแพร่ล่าสุด",
         "uk": "Дата останнього випуску",
         "zh-hant": "最新發佈日期"
       },
@@ -1147,6 +1191,7 @@
         "hu": "Az Amazon szabványos azonosítószáma az Amazon Appstore for Androidhoz",
         "sv": "Amazons standardidentifieringsnummer för Amazon Appstore för Android",
         "ta": "ஆண்ட்ராய்டு க்கான அமேசான் ஆப்ச்டோரிற்கான அமேசான் தரநிலை அடையாள எண்",
+        "th": "หมายเลขประจำตัวมาตรฐานของ Amazon สำหรับ Amazon Appstore สำหรับ Android",
         "uk": "Стандартний ідентифікаційний номер Amazon для магазину додатків Amazon для Android",
         "zh-hant": "Amazon Appstore 的 Android 亞馬遜標準識別碼號碼"
       },
@@ -1162,6 +1207,7 @@
         "hu": "Amazon azonosító",
         "sv": "Amazon Identifiering",
         "ta": "அமேசான் அடையாளம்",
+        "th": "รหัสประจำตัวของ Amazon",
         "uk": "Ідентифікація Amazon",
         "zh-hant": "亞馬遜識別碼"
       },
@@ -1180,6 +1226,7 @@
         "it": "ID dell'applicazione BlackBerry World",
         "sv": "BlackBerry World applikations ID",
         "ta": "பிளாக்பெர்ரி உலக பயன்பாட்டு ஐடி",
+        "th": "รหัสแอปพลิเคชัน BlackBerry World",
         "uk": "Ідентифікатор програми BlackBerry World",
         "zh-hant": "黑莓世界應用程式編號"
       },
@@ -1195,6 +1242,7 @@
         "it": "ID BlackBerry",
         "sv": "BlackBerry ID",
         "ta": "பிளாக்பெர்ரி ஐடி",
+        "th": "รหัส BlackBerry ID",
         "uk": "Ідентифікатор BlackBerry",
         "zh-hant": "黑莓編號"
       },
@@ -1215,6 +1263,7 @@
         "it": "ID dell'applicazione su F-Droid",
         "sv": "F-Droid applikations ID",
         "ta": "எஃப்-டிராய்டு பயன்பாட்டு ஐடி",
+        "th": "รหัสแอปพลิเคชัน F-Droid",
         "uk": "Ідентифікатор програми F-Droid",
         "zh-hant": "F-Droid 應用程式編號"
       },
@@ -1230,6 +1279,7 @@
         "it": "ID di F-Droid",
         "sv": "F-Droid ID",
         "ta": "எஃப்-டிராய்டு ஐடி",
+        "th": "รหัส F-Droid ID",
         "uk": "F-Droid ID",
         "zh-hant": "F-Droid 編號"
       },
@@ -1249,6 +1299,7 @@
         "it": "ID dell'applicazione su Firefox Marketplace",
         "sv": "Mozilla Firefox Marketplace applikations ID",
         "ta": "மொசில்லா பயர்பாக்ச் மார்க்கெட்ப்ளேச் பயன்பாட்டு ஐடி",
+        "th": "รหัสแอปพลิเคชัน Mozilla Firefox Marketplace",
         "uk": "Ідентифікатор програми Mozilla Firefox Marketplace",
         "zh-hant": "Mozilla Firefox 商城應用程式編號"
       },
@@ -1265,6 +1316,7 @@
         "sv": "Firefox Marketplace ID",
         "ta": "பயர்பாக்ச் சந்தை ஐடி",
         "uk": "Ідентифікатор торговельного майданчика Firefox",
+        "th": "รหัส Firefox Marketplace ID",
         "zh-hant": "Firefox 商城編號"
       },
       "deprecated": true,
@@ -1283,6 +1335,7 @@
         "it": "ID dell'applicazione su Google Play Store",
         "sv": "Google Play Store Applications ID",
         "ta": "கூகிள் பிளே கடை பயன்பாட்டு ஐடி",
+        "th": "รหัสแอปพลิเคชัน Google Play Store",
         "uk": "Ідентифікатор програми в Google Play Маркеті",
         "zh-hant": "Google Play 商場應用程式編號"
       },
@@ -1298,6 +1351,7 @@
         "it": "ID di Google Play",
         "sv": "Google Play ID",
         "ta": "கூகிள் பிளே ஐடி",
+        "th": "รหัส Google Play ID",
         "uk": "Ідентифікатор Google Play",
         "zh-hant": "Google Play 編號"
       },
@@ -1317,6 +1371,7 @@
         "it": "ID dell'applicazione su Huawei AppGallery",
         "sv": "Huawei AppGallery applikations ID",
         "ta": "HUAWEI AppGallery பயன்பாட்டு ஐடி",
+        "th": "รหัส HUAWEI AppGallery ID",
         "uk": "Ідентифікатор програми Huawei AppGallery",
         "zh-hant": "華為應用程式市場應用程式編號"
       },
@@ -1334,6 +1389,7 @@
         "it": "ID di Huawei AppGallery",
         "sv": "Huawei AppGallery ID",
         "ta": "அவாய் AppGallery ஐடி",
+        "th": "รหัส Huawei AppGallery ID",
         "uk": "Ідентифікатор галереї додатків Huawei",
         "zh-hant": "華為應用程式市場編號"
       }
@@ -3458,6 +3514,11 @@
         "zh-hant": "螢幕閱讀器語言"
       },
       "type": "line"
+    },
+    "taginfo": {
+      "description": "Name of the project on taginfo.openstreetmap.org",
+      "type": "line",
+      "label": "TagInfo projectname"
     }
   }
 }

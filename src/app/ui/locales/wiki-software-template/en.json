@@ -15,10 +15,7 @@
     "label": "License",
     "description": "What free license or proprietary?"
   },
-  "price": {
-    "label": "Price",
-    "description": "Costs if proprietary. If price is empty, application is for free."
-  },
+  "price": { "label": "Price", "description": "Costs or pricing model." },
   "web": { "label": "Web address" },
   "repo": {
     "label": "Source code",
@@ -38,10 +35,7 @@
     "label": "Supported platforms",
     "description": "List of platforms it runs on."
   },
-  "genre": {
-    "label": "Genre",
-    "description": "Main category for this tool."
-  },
+  "genre": { "label": "Genre", "description": "Main category for this tool." },
   "languages": {
     "label": "Languages",
     "description": "Supported languages (list of valid language codes separated by semicolons) or number of languages supported"
@@ -52,7 +46,7 @@
   },
   "coverage": {
     "label": "Coverage",
-    "description": "Coverage or target region of the app. Formatting: \"Continent, Country, Region, ...\". Use \"Worldwide\" or leave it empty for global use."
+    "description": "Coverage or target region of the app. Formatting: \"Continent, Country, Region, ...\". Use \"Worldwide\" for global use."
   },
   "code": {
     "label": "Code",
@@ -352,5 +346,9 @@
   "screenReaderLang": {
     "label": "Screenreader languages",
     "description": "[Accessibility] List of supported screenreaders languages"
+  },
+  "taginfo": {
+    "label": "TagInfo projectname",
+    "description": "Name of the project on taginfo.openstreetmap.org"
   }
 }
