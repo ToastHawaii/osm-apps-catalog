@@ -105861,18 +105861,18 @@ class CssSyntaxError extends Error {
         if (number === this.line) {
           if (line.length > 160) {
             let padding = 20
+            // Errors from the tokenizer (e.g. `Unclosed string`) have no end
+            // position. Fall back to the single error column to still show
+            // a window around it.
+            let endColumn =
+              typeof this.endColumn === 'number' ? this.endColumn : this.column
             let subLineStart = Math.max(0, this.column - padding)
-            let subLineEnd = Math.max(
-              this.column + padding,
-              this.endColumn + padding
-            )
+            let subLineEnd = Math.max(this.column + padding, endColumn + padding)
             let subLine = line.slice(subLineStart, subLineEnd)
 
             let spacing =
               aside(gutter.replace(/\d/g, ' ')) +
-              line
-                .slice(0, Math.min(this.column - 1, padding - 1))
-                .replace(/[^\t]/g, ' ')
+              line.slice(subLineStart, this.column - 1).replace(/[^\t]/g, ' ')
 
             return (
               mark('>') +
@@ -106342,7 +106342,7 @@ class Input {
     } else {
       fromUrl = new URL(
         from.source,
-        this.map.consumer().sourceRoot || pathToFileURL(this.map.mapFile)
+        pathToFileURL(this.map.mapFile || resolve('.') + '/')
       )
     }
 
@@ -106607,7 +106607,7 @@ class LazyResult {
   }
 
   finally(onFinally) {
-    return this.async().then(onFinally, onFinally)
+    return this.async().finally(onFinally)
   }
 
   getAsyncError() {
@@ -107207,8 +107207,18 @@ class MapGenerator {
       while ((startIndex = this.css.indexOf(annotation, cursor)) !== -1) {
         let endIndex = this.css.indexOf('*/', startIndex + annotation.length)
         if (endIndex === -1) break
-        while (startIndex > cursor && this.css[startIndex - 1] === '\n') {
-          startIndex--
+        // Keep line breaks that separate tokens after removing the comment.
+        if (
+          endIndex + 2 === this.css.length ||
+          /[\t\n\f\r ]/.test(this.css[endIndex + 2])
+        ) {
+          while (
+            startIndex > cursor &&
+            (this.css[startIndex - 1] === '\n' ||
+              this.css[startIndex - 1] === '\r')
+          ) {
+            startIndex--
+          }
         }
         css += this.css.slice(cursor, startIndex)
         cursor = endIndex + 2
@@ -107616,7 +107626,7 @@ class NoWorkResult {
   }
 
   finally(onFinally) {
-    return this.async().then(onFinally, onFinally)
+    return this.async().finally(onFinally)
   }
 
   sync() {
@@ -107899,7 +107909,7 @@ class Node {
     } else if (opts.word) {
       let stringRepresentation = inputString.slice(
         sourceOffset(inputString, this.source.start),
-        sourceOffset(inputString, this.source.end)
+        this.rangeBy().end.offset
       )
       let index = stringRepresentation.indexOf(opts.word)
       if (index !== -1) pos = this.positionInside(index)
@@ -107967,7 +107977,7 @@ class Node {
     if (opts.word) {
       let stringRepresentation = inputString.slice(
         sourceOffset(inputString, this.source.start),
-        sourceOffset(inputString, this.source.end)
+        end.offset
       )
       let index = stringRepresentation.indexOf(opts.word)
       if (index !== -1) {
@@ -108483,14 +108493,18 @@ class Parser {
       } else if (token[1].toLowerCase() === 'important') {
         let cache = tokens.slice(0)
         let str = ''
+        let bang = false
         for (let j = i; j > 0; j--) {
           let type = cache[j][0]
-          if (str.trim().startsWith('!') && type !== 'space') {
+          if (bang && type !== 'space') {
             break
           }
-          str = cache.pop()[1] + str
+          let value = cache.pop()[1]
+          str = value + str
+          let trimmed = value.trim()
+          if (trimmed.length > 0) bang = trimmed[0] === '!'
         }
-        if (str.trim().startsWith('!')) {
+        if (bang) {
           node.important = true
           node.raws.important = str
           tokens = cache
@@ -109145,7 +109159,7 @@ let Root = __nccwpck_require__(973)
 
 class Processor {
   constructor(plugins = []) {
-    this.version = '8.5.31'
+    this.version = '8.5.34'
     this.plugins = this.normalize(plugins)
   }
 
@@ -110063,17 +110077,18 @@ const RE_AT_END = /[\t\n\f\r "#'()/;[\\\]{}]/g
 const RE_WORD_END = /[\t\n\f\r !"#'():;@[\\\]{}]|\/(?=\*)/g
 const RE_BAD_BRACKET = /.[\r\n"'(/\\]/
 const RE_HEX_ESCAPE = /[\da-f]/i
+const RE_URL_NAME = /(^|[\t\n\f\r "'(),/:;[\]{}])url$/i
+const RE_QUOTED = /[\t\n\f\r ]*["']/y
 
 module.exports = function tokenizer(input, options = {}) {
   let css = input.css.valueOf()
   let ignore = options.ignoreErrors
 
   let code, content, escape, next, quote
-  let currentToken, escaped, escapePos, n, prev
+  let currentToken, escaped, escapePos
 
   let length = css.length
   let pos = 0
-  let buffer = []
   let returned = []
   let lastBadParen = -1
 
@@ -110133,17 +110148,10 @@ module.exports = function tokenizer(input, options = {}) {
       }
 
       case OPEN_PARENTHESES: {
-        prev = buffer.length ? buffer.pop()[1] : ''
-        n = css.charCodeAt(pos + 1)
+        RE_QUOTED.lastIndex = pos + 1
         if (
-          prev === 'url' &&
-          n !== SINGLE_QUOTE &&
-          n !== DOUBLE_QUOTE &&
-          n !== SPACE &&
-          n !== NEWLINE &&
-          n !== TAB &&
-          n !== FEED &&
-          n !== CR
+          RE_URL_NAME.test(css.substring(pos - 4, pos)) &&
+          !RE_QUOTED.test(css)
         ) {
           next = pos
           do {
@@ -110284,7 +110292,6 @@ module.exports = function tokenizer(input, options = {}) {
           }
 
           currentToken = ['word', css.slice(pos, next + 1), pos, next]
-          buffer.push(currentToken)
           pos = next
         }
 
@@ -110369,6 +110376,7 @@ class Warning {
       return this.node.error(this.text, {
         index: this.index,
         plugin: this.plugin,
+        start: this.start,
         word: this.word
       }).message
     }
@@ -113655,7 +113663,7 @@ sanitizeHtml.simpleTransform = function(newTagName, newAttribs, merge) {
 
 var util = __nccwpck_require__(3580);
 var has = Object.prototype.hasOwnProperty;
-var hasNativeMap = typeof Map !== "undefined";
+var hasNativeMap = typeof Map !== 'undefined';
 
 /**
  * A data structure which is a combination of an array and a set. Adding a new
@@ -113686,7 +113694,9 @@ ArraySet.fromArray = function ArraySet_fromArray(aArray, aAllowDuplicates) {
  * @returns Number
  */
 ArraySet.prototype.size = function ArraySet_size() {
-  return hasNativeMap ? this._set.size : Object.getOwnPropertyNames(this._set).length;
+  return hasNativeMap
+    ? this._set.size
+    : Object.getOwnPropertyNames(this._set).length;
 };
 
 /**
@@ -113733,7 +113743,7 @@ ArraySet.prototype.indexOf = function ArraySet_indexOf(aStr) {
   if (hasNativeMap) {
     var idx = this._set.get(aStr);
     if (idx >= 0) {
-        return idx;
+      return idx;
     }
   } else {
     var sStr = util.toSetString(aStr);
@@ -113841,11 +113851,12 @@ var VLQ_CONTINUATION_BIT = VLQ_BASE;
  * placed in the least significant bit.  For example, as decimals:
  *   1 becomes 2 (10 binary), -1 becomes 3 (11 binary)
  *   2 becomes 4 (100 binary), -2 becomes 5 (101 binary)
+ *
+ * From 2^30 on, `<< 1` overflows into bit 31, but the low 32 bits are right,
+ * and `encode` reads them as unsigned with `>>>=`.
  */
 function toVLQSigned(aValue) {
-  return aValue < 0
-    ? ((-aValue) << 1) + 1
-    : (aValue << 1) + 0;
+  return aValue < 0 ? (-aValue << 1) + 1 : (aValue << 1) + 0;
 }
 
 /**
@@ -113853,20 +113864,22 @@ function toVLQSigned(aValue) {
  * placed in the least significant bit.  For example, as decimals:
  *   2 (10 binary) becomes 1, 3 (11 binary) becomes -1
  *   4 (100 binary) becomes 2, 5 (101 binary) becomes -2
+ *
+ * For magnitudes from 2^30 on, aValue has bit 31 set, which makes it negative
+ * as a 32-bit integer. `>>>` reads it as unsigned before removing the sign
+ * bit.
  */
 function fromVLQSigned(aValue) {
   var isNegative = (aValue & 1) === 1;
-  var shifted = aValue >> 1;
-  return isNegative
-    ? -shifted
-    : shifted;
+  var shifted = aValue >>> 1;
+  return isNegative ? -shifted : shifted;
 }
 
 /**
  * Returns the base 64 VLQ encoded value.
  */
 exports.encode = function base64VLQ_encode(aValue) {
-  var encoded = "";
+  var encoded = '';
   var digit;
 
   var vlq = toVLQSigned(aValue);
@@ -113897,12 +113910,12 @@ exports.decode = function base64VLQ_decode(aStr, aIndex, aOutParam) {
 
   do {
     if (aIndex >= strLen) {
-      throw new Error("Expected more digits in base 64 VLQ value.");
+      throw new Error('Expected more digits in base 64 VLQ value.');
     }
 
     digit = base64.decode(aStr.charCodeAt(aIndex++));
     if (digit === -1) {
-      throw new Error("Invalid base64 digit: " + aStr.charAt(aIndex - 1));
+      throw new Error('Invalid base64 digit: ' + aStr.charAt(aIndex - 1));
     }
 
     continuation = !!(digit & VLQ_CONTINUATION_BIT);
@@ -113928,7 +113941,8 @@ exports.decode = function base64VLQ_decode(aStr, aIndex, aOutParam) {
  * http://opensource.org/licenses/BSD-3-Clause
  */
 
-var intToCharMap = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.split('');
+var intToCharMap =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.split('');
 
 /**
  * Encode an integer in the range of 0 to 63 to a single base 64 digit.
@@ -113937,7 +113951,7 @@ exports.encode = function (number) {
   if (0 <= number && number < intToCharMap.length) {
     return intToCharMap[number];
   }
-  throw new TypeError("Must be between 0 and 63: " + number);
+  throw new TypeError('Must be between 0 and 63: ' + number);
 };
 
 /**
@@ -113945,34 +113959,34 @@ exports.encode = function (number) {
  * failure.
  */
 exports.decode = function (charCode) {
-  var bigA = 65;     // 'A'
-  var bigZ = 90;     // 'Z'
+  var bigA = 65; // 'A'
+  var bigZ = 90; // 'Z'
 
-  var littleA = 97;  // 'a'
+  var littleA = 97; // 'a'
   var littleZ = 122; // 'z'
 
-  var zero = 48;     // '0'
-  var nine = 57;     // '9'
+  var zero = 48; // '0'
+  var nine = 57; // '9'
 
-  var plus = 43;     // '+'
-  var slash = 47;    // '/'
+  var plus = 43; // '+'
+  var slash = 47; // '/'
 
   var littleOffset = 26;
   var numberOffset = 52;
 
   // 0 - 25: ABCDEFGHIJKLMNOPQRSTUVWXYZ
   if (bigA <= charCode && charCode <= bigZ) {
-    return (charCode - bigA);
+    return charCode - bigA;
   }
 
   // 26 - 51: abcdefghijklmnopqrstuvwxyz
   if (littleA <= charCode && charCode <= littleZ) {
-    return (charCode - littleA + littleOffset);
+    return charCode - littleA + littleOffset;
   }
 
   // 52 - 61: 0123456789
   if (zero <= charCode && charCode <= nine) {
-    return (charCode - zero + numberOffset);
+    return charCode - zero + numberOffset;
   }
 
   // 62: +
@@ -114033,8 +114047,7 @@ function recursiveSearch(aLow, aHigh, aNeedle, aHaystack, aCompare, aBias) {
   if (cmp === 0) {
     // Found the element we are looking for.
     return mid;
-  }
-  else if (cmp > 0) {
+  } else if (cmp > 0) {
     // Our needle is greater than aHaystack[mid].
     if (aHigh - mid > 1) {
       // The element is in the upper half.
@@ -114048,8 +114061,7 @@ function recursiveSearch(aLow, aHigh, aNeedle, aHaystack, aCompare, aBias) {
     } else {
       return mid;
     }
-  }
-  else {
+  } else {
     // Our needle is less than aHaystack[mid].
     if (mid - aLow > 1) {
       // The element is in the lower half.
@@ -114088,8 +114100,14 @@ exports.search = function search(aNeedle, aHaystack, aCompare, aBias) {
     return -1;
   }
 
-  var index = recursiveSearch(-1, aHaystack.length, aNeedle, aHaystack,
-                              aCompare, aBias || exports.GREATEST_LOWER_BOUND);
+  var index = recursiveSearch(
+    -1,
+    aHaystack.length,
+    aNeedle,
+    aHaystack,
+    aCompare,
+    aBias || exports.GREATEST_LOWER_BOUND
+  );
   if (index < 0) {
     return -1;
   }
@@ -114132,8 +114150,11 @@ function generatedPositionAfter(mappingA, mappingB) {
   var lineB = mappingB.generatedLine;
   var columnA = mappingA.generatedColumn;
   var columnB = mappingB.generatedColumn;
-  return lineB > lineA || lineB == lineA && columnB >= columnA ||
-         util.compareByGeneratedPositionsInflated(mappingA, mappingB) <= 0;
+  return (
+    lineB > lineA ||
+    (lineB == lineA && columnB >= columnA) ||
+    util.compareByGeneratedPositionsInflated(mappingA, mappingB) <= 0
+  );
 }
 
 /**
@@ -114145,7 +114166,7 @@ function MappingList() {
   this._array = [];
   this._sorted = true;
   // Serves as infimum
-  this._last = {generatedLine: -1, generatedColumn: 0};
+  this._last = { generatedLine: -1, generatedColumn: 0 };
 }
 
 /**
@@ -114154,10 +114175,12 @@ function MappingList() {
  *
  * NOTE: The order of the mappings is NOT guaranteed.
  */
-MappingList.prototype.unsortedForEach =
-  function MappingList_forEach(aCallback, aThisArg) {
-    this._array.forEach(aCallback, aThisArg);
-  };
+MappingList.prototype.unsortedForEach = function MappingList_forEach(
+  aCallback,
+  aThisArg
+) {
+  this._array.forEach(aCallback, aThisArg);
+};
 
 /**
  * Add the given source mapping.
@@ -114215,8 +114238,18 @@ exports.P = MappingList;
 // fact, when sorting with a comparator, these costs outweigh the benefits of
 // sorting in C++. By using our own JS-implemented Quick Sort (below), we get
 // a ~3500ms mean speed-up in `bench/bench.html`.
-
-function SortTemplate(comparator) {
+//
+// That only pays off while the JIT can inline the comparator, i.e. while the
+// comparator call site in the sort sees a single comparator. The library sorts
+// with four different comparators, so each one gets its own copy of the sort
+// function (`doQuickSort0` .. `doQuickSort3` below). The copies have to be
+// separate function literals in the source: closures created from the same
+// literal share type feedback, and so did copies cloned with `new Function`
+// from identical source text. Cloning with `new Function` also violates
+// Content Security Policies that don't allow 'unsafe-eval', so the copies are
+// written out by hand. Keep them identical. See:
+// https://github.com/7rulnik/source-map-js/pull/29
+// https://github.com/7rulnik/source-map-js/issues/81
 
 /**
  * Swap the elements indexed by `x` and `y` in the array `ary`.
@@ -114243,7 +114276,7 @@ function swap(ary, x, y) {
  *        The upper bound on the range.
  */
 function randomIntInRange(low, high) {
-  return Math.round(low + (Math.random() * (high - low)));
+  return Math.round(low + Math.random() * (high - low));
 }
 
 /**
@@ -114258,7 +114291,7 @@ function randomIntInRange(low, high) {
  * @param {Number} r
  *        End index of the array
  */
-function doQuickSort(ary, comparator, p, r) {
+function doQuickSort0(ary, comparator, p, r) {
   // If our lower bound is less than our upper bound, we (1) partition the
   // array into two pieces and (2) recurse on each half. If it is not, this is
   // the empty array and our base case.
@@ -114299,28 +114332,85 @@ function doQuickSort(ary, comparator, p, r) {
 
     // (2) Recurse on each half.
 
-    doQuickSort(ary, comparator, p, q - 1);
-    doQuickSort(ary, comparator, q + 1, r);
+    doQuickSort0(ary, comparator, p, q - 1);
+    doQuickSort0(ary, comparator, q + 1, r);
   }
 }
 
-  return doQuickSort;
-}
+// Identical copies of `doQuickSort0`, see the comment at the top of the file.
 
-function cloneSort(comparator) {
-  let template = SortTemplate.toString();
-  let templateFn = new Function(`return ${template}`)();
-  return templateFn(comparator);
-}
+function doQuickSort1(ary, comparator, p, r) {
+  if (p < r) {
+    var pivotIndex = randomIntInRange(p, r);
+    var i = p - 1;
 
-let isEvalAllowed = (function () {
-  try {
-    new Function('return 0')();
-    return true;
-  } catch {
-    return false;
+    swap(ary, pivotIndex, r);
+    var pivot = ary[r];
+
+    for (var j = p; j < r; j++) {
+      if (comparator(ary[j], pivot, false) <= 0) {
+        i += 1;
+        swap(ary, i, j);
+      }
+    }
+
+    swap(ary, i + 1, j);
+    var q = i + 1;
+
+    doQuickSort1(ary, comparator, p, q - 1);
+    doQuickSort1(ary, comparator, q + 1, r);
   }
-})();
+}
+
+function doQuickSort2(ary, comparator, p, r) {
+  if (p < r) {
+    var pivotIndex = randomIntInRange(p, r);
+    var i = p - 1;
+
+    swap(ary, pivotIndex, r);
+    var pivot = ary[r];
+
+    for (var j = p; j < r; j++) {
+      if (comparator(ary[j], pivot, false) <= 0) {
+        i += 1;
+        swap(ary, i, j);
+      }
+    }
+
+    swap(ary, i + 1, j);
+    var q = i + 1;
+
+    doQuickSort2(ary, comparator, p, q - 1);
+    doQuickSort2(ary, comparator, q + 1, r);
+  }
+}
+
+function doQuickSort3(ary, comparator, p, r) {
+  if (p < r) {
+    var pivotIndex = randomIntInRange(p, r);
+    var i = p - 1;
+
+    swap(ary, pivotIndex, r);
+    var pivot = ary[r];
+
+    for (var j = p; j < r; j++) {
+      if (comparator(ary[j], pivot, false) <= 0) {
+        i += 1;
+        swap(ary, i, j);
+      }
+    }
+
+    swap(ary, i + 1, j);
+    var q = i + 1;
+
+    doQuickSort3(ary, comparator, p, q - 1);
+    doQuickSort3(ary, comparator, q + 1, r);
+  }
+}
+
+var sortCopies = [doQuickSort0, doQuickSort1, doQuickSort2, doQuickSort3];
+var nextSortCopy = 0;
+var sortCache = new WeakMap();
 
 /**
  * Sort the given array in-place with the given comparator function.
@@ -114329,13 +114419,16 @@ let isEvalAllowed = (function () {
  *        An array to sort.
  * @param {function} comparator
  *        Function to use to compare two items.
+ * @param {Number} start
+ *        Index to start sorting from; items before it are left untouched.
  */
-
-let sortCache = new WeakMap();
 exports.g = function (ary, comparator, start = 0) {
-  let doQuickSort = isEvalAllowed ? sortCache.get(comparator) : SortTemplate(comparator);
-  if (doQuickSort === void 0) {
-    doQuickSort = cloneSort(comparator);
+  var doQuickSort = sortCache.get(comparator);
+  if (doQuickSort === undefined) {
+    // Each comparator claims the next free copy. Should there ever be more
+    // comparators than copies, the extra ones share the last copy: still
+    // correct, just slower for the comparators sharing it.
+    doQuickSort = sortCopies[Math.min(nextSortCopy++, sortCopies.length - 1)];
     sortCache.set(comparator, doQuickSort);
   }
   doQuickSort(ary, comparator, start, ary.length - 1);
@@ -114380,9 +114473,9 @@ function SourceMapConsumer(aSourceMap, aSourceMapURL) {
     : new BasicSourceMapConsumer(sourceMap, aSourceMapURL);
 }
 
-SourceMapConsumer.fromSourceMap = function(aSourceMap, aSourceMapURL) {
+SourceMapConsumer.fromSourceMap = function (aSourceMap, aSourceMapURL) {
   return BasicSourceMapConsumer.fromSourceMap(aSourceMap, aSourceMapURL);
-}
+};
 
 /**
  * The version of the source mapping spec that we are consuming.
@@ -114429,7 +114522,7 @@ Object.defineProperty(SourceMapConsumer.prototype, '_generatedMappings', {
     }
 
     return this.__generatedMappings;
-  }
+  },
 });
 
 SourceMapConsumer.prototype.__originalMappings = null;
@@ -114442,13 +114535,13 @@ Object.defineProperty(SourceMapConsumer.prototype, '_originalMappings', {
     }
 
     return this.__originalMappings;
-  }
+  },
 });
 
 SourceMapConsumer.prototype._charIsMappingSeparator =
   function SourceMapConsumer_charIsMappingSeparator(aStr, index) {
     var c = aStr.charAt(index);
-    return c === ";" || c === ",";
+    return c === ';' || c === ',';
   };
 
 /**
@@ -114458,7 +114551,7 @@ SourceMapConsumer.prototype._charIsMappingSeparator =
  */
 SourceMapConsumer.prototype._parseMappings =
   function SourceMapConsumer_parseMappings(aStr, aSourceRoot) {
-    throw new Error("Subclasses must implement _parseMappings");
+    throw new Error('Subclasses must implement _parseMappings');
   };
 
 SourceMapConsumer.GENERATED_ORDER = 1;
@@ -114490,14 +114583,14 @@ SourceMapConsumer.prototype.eachMapping =
 
     var mappings;
     switch (order) {
-    case SourceMapConsumer.GENERATED_ORDER:
-      mappings = this._generatedMappings;
-      break;
-    case SourceMapConsumer.ORIGINAL_ORDER:
-      mappings = this._originalMappings;
-      break;
-    default:
-      throw new Error("Unknown order of iteration.");
+      case SourceMapConsumer.GENERATED_ORDER:
+        mappings = this._generatedMappings;
+        break;
+      case SourceMapConsumer.ORIGINAL_ORDER:
+        mappings = this._originalMappings;
+        break;
+      default:
+        throw new Error('Unknown order of iteration.');
     }
 
     var sourceRoot = this.sourceRoot;
@@ -114509,7 +114602,7 @@ SourceMapConsumer.prototype.eachMapping =
     for (var i = 0, n = mappings.length; i < n; i++) {
       var mapping = mappings[i];
       var source = mapping.source === null ? null : sources.at(mapping.source);
-      if(source !== null) {
+      if (source !== null) {
         source = util.computeSourceURL(sourceRoot, source, sourceMapURL);
       }
       boundCallback({
@@ -114518,7 +114611,7 @@ SourceMapConsumer.prototype.eachMapping =
         generatedColumn: mapping.generatedColumn,
         originalLine: mapping.originalLine,
         originalColumn: mapping.originalColumn,
-        name: mapping.name === null ? null : names.at(mapping.name)
+        name: mapping.name === null ? null : names.at(mapping.name),
       });
     }
   };
@@ -114556,7 +114649,7 @@ SourceMapConsumer.prototype.allGeneratedPositionsFor =
     var needle = {
       source: util.getArg(aArgs, 'source'),
       originalLine: line,
-      originalColumn: util.getArg(aArgs, 'column', 0)
+      originalColumn: util.getArg(aArgs, 'column', 0),
     };
 
     needle.source = this._findSourceIndex(needle.source);
@@ -114566,12 +114659,14 @@ SourceMapConsumer.prototype.allGeneratedPositionsFor =
 
     var mappings = [];
 
-    var index = this._findMapping(needle,
-                                  this._originalMappings,
-                                  "originalLine",
-                                  "originalColumn",
-                                  util.compareByOriginalPositions,
-                                  binarySearch.LEAST_UPPER_BOUND);
+    var index = this._findMapping(
+      needle,
+      this._originalMappings,
+      'originalLine',
+      'originalColumn',
+      util.compareByOriginalPositions,
+      binarySearch.LEAST_UPPER_BOUND
+    );
     if (index >= 0) {
       var mapping = this._originalMappings[index];
 
@@ -114579,14 +114674,20 @@ SourceMapConsumer.prototype.allGeneratedPositionsFor =
         var originalLine = mapping.originalLine;
 
         // Iterate until either we run out of mappings, or we run into
-        // a mapping for a different line than the one we found. Since
-        // mappings are sorted, this is guaranteed to find all mappings for
-        // the line we found.
-        while (mapping && mapping.originalLine === originalLine) {
+        // a mapping for a different source or line than the one we found.
+        // Since mappings are sorted, this is guaranteed to find all mappings
+        // for the line we found. The source check also stops the search from
+        // continuing into the next source's mappings when this source has
+        // none at or after the requested line.
+        while (
+          mapping &&
+          mapping.source === needle.source &&
+          mapping.originalLine === originalLine
+        ) {
           mappings.push({
             line: util.getArg(mapping, 'generatedLine', null),
             column: util.getArg(mapping, 'generatedColumn', null),
-            lastColumn: util.getArg(mapping, 'lastGeneratedColumn', null)
+            lastColumn: util.getArg(mapping, 'lastGeneratedColumn', null),
           });
 
           mapping = this._originalMappings[++index];
@@ -114595,16 +114696,19 @@ SourceMapConsumer.prototype.allGeneratedPositionsFor =
         var originalColumn = mapping.originalColumn;
 
         // Iterate until either we run out of mappings, or we run into
-        // a mapping for a different line than the one we were searching for.
-        // Since mappings are sorted, this is guaranteed to find all mappings for
-        // the line we are searching for.
-        while (mapping &&
-               mapping.originalLine === line &&
-               mapping.originalColumn == originalColumn) {
+        // a mapping for a different source or line than the one we were
+        // searching for. Since mappings are sorted, this is guaranteed to find
+        // all mappings for the line we are searching for.
+        while (
+          mapping &&
+          mapping.source === needle.source &&
+          mapping.originalLine === line &&
+          mapping.originalColumn == originalColumn
+        ) {
           mappings.push({
             line: util.getArg(mapping, 'generatedLine', null),
             column: util.getArg(mapping, 'generatedColumn', null),
-            lastColumn: util.getArg(mapping, 'lastGeneratedColumn', null)
+            lastColumn: util.getArg(mapping, 'lastGeneratedColumn', null),
           });
 
           mapping = this._originalMappings[++index];
@@ -114633,6 +114737,9 @@ exports.SourceMapConsumer = SourceMapConsumer;
  *   - sourcesContent: Optional. An array of contents of the original source files.
  *   - mappings: A string of base64 VLQs which contain the actual mappings.
  *   - file: Optional. The generated file this source map is associated with.
+ *   - ignoreList: Optional. Indices of the sources that are third-party code,
+ *       which debuggers can skip. If it's missing, the deprecated
+ *       x_google_ignoreList is read instead.
  *
  * Here is an example source map, taken from the source map spec[0]:
  *
@@ -114688,7 +114795,9 @@ function BasicSourceMapConsumer(aSourceMap, aSourceMapURL) {
     // be particularly problematic when the source root is a prefix of the
     // source (valid, but why??). See github issue #199 and bugzil.la/1188982.
     .map(function (source) {
-      return sourceRoot && util.isAbsolute(sourceRoot) && util.isAbsolute(source)
+      return sourceRoot &&
+        util.isAbsolute(sourceRoot) &&
+        util.isAbsolute(source)
         ? util.relative(sourceRoot, source)
         : source;
     });
@@ -114705,10 +114814,11 @@ function BasicSourceMapConsumer(aSourceMap, aSourceMapURL) {
   });
 
   this.sourceRoot = sourceRoot;
-  this.sourcesContent = sourcesContent;
+  this.sourcesContent = readSourcesContent(sourcesContent);
   this._mappings = mappings;
   this._sourceMapURL = aSourceMapURL;
   this.file = file;
+  this.ignoreList = readIgnoreList(sourceMap, sources.length);
 }
 
 BasicSourceMapConsumer.prototype = Object.create(SourceMapConsumer.prototype);
@@ -114718,7 +114828,7 @@ BasicSourceMapConsumer.prototype.consumer = SourceMapConsumer;
  * Utility function to find the index of a source.  Returns -1 if not
  * found.
  */
-BasicSourceMapConsumer.prototype._findSourceIndex = function(aSource) {
+BasicSourceMapConsumer.prototype._findSourceIndex = function (aSource) {
   var relativeSource = aSource;
   if (this.sourceRoot != null) {
     relativeSource = util.relative(this.sourceRoot, relativeSource);
@@ -114749,55 +114859,70 @@ BasicSourceMapConsumer.prototype._findSourceIndex = function(aSource) {
  *        The URL at which the source map can be found (optional)
  * @returns BasicSourceMapConsumer
  */
-BasicSourceMapConsumer.fromSourceMap =
-  function SourceMapConsumer_fromSourceMap(aSourceMap, aSourceMapURL) {
-    var smc = Object.create(BasicSourceMapConsumer.prototype);
+BasicSourceMapConsumer.fromSourceMap = function SourceMapConsumer_fromSourceMap(
+  aSourceMap,
+  aSourceMapURL
+) {
+  var smc = Object.create(BasicSourceMapConsumer.prototype);
 
-    var names = smc._names = ArraySet.fromArray(aSourceMap._names.toArray(), true);
-    var sources = smc._sources = ArraySet.fromArray(aSourceMap._sources.toArray(), true);
-    smc.sourceRoot = aSourceMap._sourceRoot;
-    smc.sourcesContent = aSourceMap._generateSourcesContent(smc._sources.toArray(),
-                                                            smc.sourceRoot);
-    smc.file = aSourceMap._file;
-    smc._sourceMapURL = aSourceMapURL;
-    smc._absoluteSources = smc._sources.toArray().map(function (s) {
-      return util.computeSourceURL(smc.sourceRoot, s, aSourceMapURL);
-    });
+  var names = (smc._names = ArraySet.fromArray(
+    aSourceMap._names.toArray(),
+    true
+  ));
+  var sources = (smc._sources = ArraySet.fromArray(
+    aSourceMap._sources.toArray(),
+    true
+  ));
+  smc.sourceRoot = aSourceMap._sourceRoot;
+  smc.sourcesContent = readSourcesContent(
+    aSourceMap._generateSourcesContent(smc._sources.toArray(), smc.sourceRoot)
+  );
+  smc.file = aSourceMap._file;
+  // A generator from a version of source-map-js before ignoreList has no
+  // _generateIgnoreList.
+  smc.ignoreList =
+    typeof aSourceMap._generateIgnoreList === 'function'
+      ? aSourceMap._generateIgnoreList(smc._sources.toArray())
+      : [];
+  smc._sourceMapURL = aSourceMapURL;
+  smc._absoluteSources = smc._sources.toArray().map(function (s) {
+    return util.computeSourceURL(smc.sourceRoot, s, aSourceMapURL);
+  });
 
-    // Because we are modifying the entries (by converting string sources and
-    // names to indices into the sources and names ArraySets), we have to make
-    // a copy of the entry or else bad things happen. Shared mutable state
-    // strikes again! See github issue #191.
+  // Because we are modifying the entries (by converting string sources and
+  // names to indices into the sources and names ArraySets), we have to make
+  // a copy of the entry or else bad things happen. Shared mutable state
+  // strikes again! See github issue #191.
 
-    var generatedMappings = aSourceMap._mappings.toArray().slice();
-    var destGeneratedMappings = smc.__generatedMappings = [];
-    var destOriginalMappings = smc.__originalMappings = [];
+  var generatedMappings = aSourceMap._mappings.toArray().slice();
+  var destGeneratedMappings = (smc.__generatedMappings = []);
+  var destOriginalMappings = (smc.__originalMappings = []);
 
-    for (var i = 0, length = generatedMappings.length; i < length; i++) {
-      var srcMapping = generatedMappings[i];
-      var destMapping = new Mapping;
-      destMapping.generatedLine = srcMapping.generatedLine;
-      destMapping.generatedColumn = srcMapping.generatedColumn;
+  for (var i = 0, length = generatedMappings.length; i < length; i++) {
+    var srcMapping = generatedMappings[i];
+    var destMapping = new Mapping();
+    destMapping.generatedLine = srcMapping.generatedLine;
+    destMapping.generatedColumn = srcMapping.generatedColumn;
 
-      if (srcMapping.source) {
-        destMapping.source = sources.indexOf(srcMapping.source);
-        destMapping.originalLine = srcMapping.originalLine;
-        destMapping.originalColumn = srcMapping.originalColumn;
+    if (srcMapping.source) {
+      destMapping.source = sources.indexOf(srcMapping.source);
+      destMapping.originalLine = srcMapping.originalLine;
+      destMapping.originalColumn = srcMapping.originalColumn;
 
-        if (srcMapping.name) {
-          destMapping.name = names.indexOf(srcMapping.name);
-        }
-
-        destOriginalMappings.push(destMapping);
+      if (srcMapping.name) {
+        destMapping.name = names.indexOf(srcMapping.name);
       }
 
-      destGeneratedMappings.push(destMapping);
+      destOriginalMappings.push(destMapping);
     }
 
-    quickSort(smc.__originalMappings, util.compareByOriginalPositions);
+    destGeneratedMappings.push(destMapping);
+  }
 
-    return smc;
-  };
+  quickSort(smc.__originalMappings, util.compareByOriginalPositions);
+
+  return smc;
+};
 
 /**
  * The version of the source mapping spec that we are consuming.
@@ -114810,8 +114935,65 @@ BasicSourceMapConsumer.prototype._version = 3;
 Object.defineProperty(BasicSourceMapConsumer.prototype, 'sources', {
   get: function () {
     return this._absoluteSources.slice();
-  }
+  },
 });
+
+/**
+ * `sourcesContent` with each entry that isn't a string or null read as null,
+ * as ECMA-426 does:
+ * https://tc39.es/ecma426/#sec-GetOptionalListOfOptionalStrings
+ * Copies the array only when it has such an entry, so that the consumer of a
+ * valid map keeps the caller's array. Leaves undefined entries as they are.
+ * Calls none of the array's methods: the caller may pass any array.
+ */
+function readSourcesContent(aSourcesContent) {
+  if (!Array.isArray(aSourcesContent)) {
+    return aSourcesContent;
+  }
+  var copy = null;
+  for (var i = 0; i < aSourcesContent.length; i++) {
+    var content = aSourcesContent[i];
+    if (content != null && typeof content !== 'string') {
+      if (copy === null) {
+        // A plain copy: Array#slice() would use the array's constructor.
+        copy = new Array(aSourcesContent.length);
+        for (var j = 0; j < aSourcesContent.length; j++) {
+          if (j in aSourcesContent) {
+            copy[j] = aSourcesContent[j];
+          }
+        }
+      }
+      copy[i] = null;
+    }
+  }
+  return copy === null ? aSourcesContent : copy;
+}
+
+/**
+ * Reads `ignoreList`, or `x_google_ignoreList` when there's no `ignoreList`,
+ * as sorted indices into `sources`. Entries that aren't the index of a source
+ * are left out, and so is a list that isn't an array: the spec makes them
+ * optional errors (https://tc39.es/ecma426/#sec-DecodeSourceMapSources).
+ */
+function readIgnoreList(aSourceMap, aSourceCount) {
+  var list = aSourceMap.ignoreList;
+  if (list == null) {
+    list = aSourceMap.x_google_ignoreList;
+  }
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  var indices = list
+    .filter(function (index) {
+      return isValidOffset(index) && index < aSourceCount;
+    })
+    .sort(function (a, b) {
+      return a - b;
+    });
+  return indices.filter(function (index, i) {
+    return i === 0 || index !== indices[i - 1];
+  });
+}
 
 /**
  * Provide the JIT with a nice shape / hidden class.
@@ -114885,11 +115067,9 @@ BasicSourceMapConsumer.prototype._parseMappings =
 
         sortGenerated(generatedMappings, subarrayStart);
         subarrayStart = generatedMappings.length;
-      }
-      else if (aStr.charAt(index) === ',') {
+      } else if (aStr.charAt(index) === ',') {
         index++;
-      }
-      else {
+      } else {
         mapping = new Mapping();
         mapping.generatedLine = generatedLine;
 
@@ -114935,11 +115115,30 @@ BasicSourceMapConsumer.prototype._parseMappings =
           mapping.originalColumn = previousOriginalColumn + segment[3];
           previousOriginalColumn = mapping.originalColumn;
 
+          // ECMA-426 keeps a mapping with a negative original line or column
+          // without its original position, and still decodes its name:
+          // https://tc39.es/ecma426/#sec-DecodeMappingsField
+          if (previousOriginalLine < 0 || previousOriginalColumn < 0) {
+            mapping.source = null;
+            mapping.originalLine = null;
+            mapping.originalColumn = null;
+          }
+
           if (segment.length > 4) {
             // Original name.
             mapping.name = previousName + segment[4];
             previousName += segment[4];
           }
+        }
+
+        // ECMA-426 drops a mapping with a negative generated column:
+        // https://tc39.es/ecma426/#sec-DecodeMappingsField. The spec also
+        // skips the rest of the segment, so that its source, line, column and
+        // name don't count for the next segment. Here they still count, as
+        // they always have: skipping them can push a later segment's source
+        // or name index out of range, and maps that load today would throw.
+        if (mapping.generatedColumn < 0) {
+          continue;
         }
 
         generatedMappings.push(mapping);
@@ -114959,12 +115158,26 @@ BasicSourceMapConsumer.prototype._parseMappings =
     sortGenerated(generatedMappings, subarrayStart);
     this.__generatedMappings = generatedMappings;
 
+    // Sources without mappings have a null bucket. Leave those out, or the
+    // nulls end up in __originalMappings.
+    var sourceBuckets = [];
     for (var i = 0; i < originalMappings.length; i++) {
       if (originalMappings[i] != null) {
         quickSort(originalMappings[i], util.compareByOriginalPositionsNoSource);
+        sourceBuckets.push(originalMappings[i]);
       }
     }
-    this.__originalMappings = [].concat(...originalMappings);
+
+    // Spreading every bucket into a single concat call overflows the stack
+    // once a few hundred thousand sources have mappings, so concat at most
+    // 4096 buckets at a time. Most maps have fewer, and need a single call.
+    var sortedOriginalMappings = [];
+    for (var b = 0; b < sourceBuckets.length; b += 4096) {
+      sortedOriginalMappings = sortedOriginalMappings.concat(
+        ...sourceBuckets.slice(b, b + 4096)
+      );
+    }
+    this.__originalMappings = sortedOriginalMappings;
   };
 
 /**
@@ -114972,20 +115185,28 @@ BasicSourceMapConsumer.prototype._parseMappings =
  * we are searching for in the given "haystack" of mappings.
  */
 BasicSourceMapConsumer.prototype._findMapping =
-  function SourceMapConsumer_findMapping(aNeedle, aMappings, aLineName,
-                                         aColumnName, aComparator, aBias) {
+  function SourceMapConsumer_findMapping(
+    aNeedle,
+    aMappings,
+    aLineName,
+    aColumnName,
+    aComparator,
+    aBias
+  ) {
     // To return the position we are searching for, we must first find the
     // mapping for the given position and then return the opposite position it
     // points to. Because the mappings are sorted, we can use binary search to
     // find the best mapping.
 
     if (aNeedle[aLineName] <= 0) {
-      throw new TypeError('Line must be greater than or equal to 1, got '
-                          + aNeedle[aLineName]);
+      throw new TypeError(
+        'Line must be greater than or equal to 1, got ' + aNeedle[aLineName]
+      );
     }
     if (aNeedle[aColumnName] < 0) {
-      throw new TypeError('Column must be greater than or equal to 0, got '
-                          + aNeedle[aColumnName]);
+      throw new TypeError(
+        'Column must be greater than or equal to 0, got ' + aNeedle[aColumnName]
+      );
     }
 
     return binarySearch.search(aNeedle, aMappings, aComparator, aBias);
@@ -115046,14 +115267,14 @@ BasicSourceMapConsumer.prototype.originalPositionFor =
   function SourceMapConsumer_originalPositionFor(aArgs) {
     var needle = {
       generatedLine: util.getArg(aArgs, 'line'),
-      generatedColumn: util.getArg(aArgs, 'column')
+      generatedColumn: util.getArg(aArgs, 'column'),
     };
 
     var index = this._findMapping(
       needle,
       this._generatedMappings,
-      "generatedLine",
-      "generatedColumn",
+      'generatedLine',
+      'generatedColumn',
       util.compareByGeneratedPositionsDeflated,
       util.getArg(aArgs, 'bias', SourceMapConsumer.GREATEST_LOWER_BOUND)
     );
@@ -115065,7 +115286,11 @@ BasicSourceMapConsumer.prototype.originalPositionFor =
         var source = util.getArg(mapping, 'source', null);
         if (source !== null) {
           source = this._sources.at(source);
-          source = util.computeSourceURL(this.sourceRoot, source, this._sourceMapURL);
+          source = util.computeSourceURL(
+            this.sourceRoot,
+            source,
+            this._sourceMapURL
+          );
         }
         var name = util.getArg(mapping, 'name', null);
         if (name !== null) {
@@ -115075,7 +115300,7 @@ BasicSourceMapConsumer.prototype.originalPositionFor =
           source: source,
           line: util.getArg(mapping, 'originalLine', null),
           column: util.getArg(mapping, 'originalColumn', null),
-          name: name
+          name: name,
         };
       }
     }
@@ -115084,7 +115309,7 @@ BasicSourceMapConsumer.prototype.originalPositionFor =
       source: null,
       line: null,
       column: null,
-      name: null
+      name: null,
     };
   };
 
@@ -115097,8 +115322,12 @@ BasicSourceMapConsumer.prototype.hasContentsOfAllSources =
     if (!this.sourcesContent) {
       return false;
     }
-    return this.sourcesContent.length >= this._sources.size() &&
-      !this.sourcesContent.some(function (sc) { return sc == null; });
+    return (
+      this.sourcesContent.length >= this._sources.size() &&
+      !this.sourcesContent.some(function (sc) {
+        return sc == null;
+      })
+    );
   };
 
 /**
@@ -115112,33 +115341,9 @@ BasicSourceMapConsumer.prototype.sourceContentFor =
       return null;
     }
 
-    var index = this._findSourceIndex(aSource);
+    var index = this._sourceContentIndex(aSource);
     if (index >= 0) {
       return this.sourcesContent[index];
-    }
-
-    var relativeSource = aSource;
-    if (this.sourceRoot != null) {
-      relativeSource = util.relative(this.sourceRoot, relativeSource);
-    }
-
-    var url;
-    if (this.sourceRoot != null
-        && (url = util.urlParse(this.sourceRoot))) {
-      // XXX: file:// URIs and absolute paths lead to unexpected behavior for
-      // many users. We can help them out when they expect file:// URIs to
-      // behave like it would if they were running a local HTTP server. See
-      // https://bugzilla.mozilla.org/show_bug.cgi?id=885597.
-      var fileUriAbsPath = relativeSource.replace(/^file:\/\//, "");
-      if (url.scheme == "file"
-          && this._sources.has(fileUriAbsPath)) {
-        return this.sourcesContent[this._sources.indexOf(fileUriAbsPath)]
-      }
-
-      if ((!url.path || url.path == "/")
-          && this._sources.has("/" + relativeSource)) {
-        return this.sourcesContent[this._sources.indexOf("/" + relativeSource)];
-      }
     }
 
     // This function is used recursively from
@@ -115147,11 +115352,52 @@ BasicSourceMapConsumer.prototype.sourceContentFor =
     // return null, so we provide a flag to exit gracefully.
     if (nullOnMissing) {
       return null;
-    }
-    else {
+    } else {
+      var relativeSource = aSource;
+      if (this.sourceRoot != null) {
+        relativeSource = util.relative(this.sourceRoot, relativeSource);
+      }
       throw new Error('"' + relativeSource + '" is not in the SourceMap.');
     }
   };
+
+/**
+ * The index in `sources` of the source that sourceContentFor() returns the
+ * content of for aSource, or -1. Besides the names _findSourceIndex()
+ * accepts, it accepts two more when the sourceRoot is a URL; see below.
+ */
+BasicSourceMapConsumer.prototype._sourceContentIndex = function (aSource) {
+  var index = this._findSourceIndex(aSource);
+  if (index >= 0) {
+    return index;
+  }
+
+  var relativeSource = aSource;
+  if (this.sourceRoot != null) {
+    relativeSource = util.relative(this.sourceRoot, relativeSource);
+  }
+
+  var url;
+  if (this.sourceRoot != null && (url = util.urlParse(this.sourceRoot))) {
+    // XXX: file:// URIs and absolute paths lead to unexpected behavior for
+    // many users. We can help them out when they expect file:// URIs to
+    // behave like it would if they were running a local HTTP server. See
+    // https://bugzilla.mozilla.org/show_bug.cgi?id=885597.
+    var fileUriAbsPath = relativeSource.replace(/^file:\/\//, '');
+    if (url.scheme == 'file' && this._sources.has(fileUriAbsPath)) {
+      return this._sources.indexOf(fileUriAbsPath);
+    }
+
+    if (
+      (!url.path || url.path == '/') &&
+      this._sources.has('/' + relativeSource)
+    ) {
+      return this._sources.indexOf('/' + relativeSource);
+    }
+  }
+
+  return -1;
+};
 
 /**
  * Returns the generated line and column information for the original source,
@@ -115184,21 +115430,21 @@ BasicSourceMapConsumer.prototype.generatedPositionFor =
       return {
         line: null,
         column: null,
-        lastColumn: null
+        lastColumn: null,
       };
     }
 
     var needle = {
       source: source,
       originalLine: util.getArg(aArgs, 'line'),
-      originalColumn: util.getArg(aArgs, 'column')
+      originalColumn: util.getArg(aArgs, 'column'),
     };
 
     var index = this._findMapping(
       needle,
       this._originalMappings,
-      "originalLine",
-      "originalColumn",
+      'originalLine',
+      'originalColumn',
       util.compareByOriginalPositions,
       util.getArg(aArgs, 'bias', SourceMapConsumer.GREATEST_LOWER_BOUND)
     );
@@ -115210,7 +115456,7 @@ BasicSourceMapConsumer.prototype.generatedPositionFor =
         return {
           line: util.getArg(mapping, 'generatedLine', null),
           column: util.getArg(mapping, 'generatedColumn', null),
-          lastColumn: util.getArg(mapping, 'lastGeneratedColumn', null)
+          lastColumn: util.getArg(mapping, 'lastGeneratedColumn', null),
         };
       }
     }
@@ -115218,7 +115464,7 @@ BasicSourceMapConsumer.prototype.generatedPositionFor =
     return {
       line: null,
       column: null,
-      lastColumn: null
+      lastColumn: null,
     };
   };
 
@@ -115245,9 +115491,10 @@ __webpack_unused_export__ = BasicSourceMapConsumer;
  *   - map: A source map definition. This source map could also be indexed,
  *       but doesn't have to be.
  *
- * Instead of the "map" field, it's also possible to have a "url" field
- * specifying a URL to retrieve a source map from, but that's currently
- * unsupported.
+ * Older drafts of the spec allowed a "url" field, specifying a URL to retrieve
+ * a source map from, instead of the "map" field. Loading section maps from
+ * URLs is unsupported, so a section with a "url" and no "map" throws. A
+ * section's "map" is used even if it also has a "url".
  *
  * Here's an example source map, taken from the source map spec[0], but
  * modified to omit a section which uses the "url" field.
@@ -115281,6 +115528,7 @@ function IndexedSourceMapConsumer(aSourceMap, aSourceMapURL) {
 
   var version = util.getArg(sourceMap, 'version');
   var sections = util.getArg(sourceMap, 'sections');
+  var file = util.getArg(sourceMap, 'file', undefined);
 
   if (version != this._version) {
     throw new Error('Unsupported version: ' + version);
@@ -115291,13 +115539,19 @@ function IndexedSourceMapConsumer(aSourceMap, aSourceMapURL) {
 
   var lastOffset = {
     line: -1,
-    column: 0
+    column: 0,
   };
   var maxOffsetLine = 0;
+  var ignoreList = [];
+  var sourceCount = 0;
   this._sections = sections.map(function (s) {
-    if (s.url) {
-      // The url field will require support for asynchronicity.
-      // See https://github.com/mozilla/source-map/issues/16
+    // ECMA-426 defines `offset` and `map` for a section, so next to a `map`,
+    // `url` is an unrecognized property and is ignored
+    // (https://tc39.es/ecma426/#sec-extensions). Loading a section's map from
+    // `url` is unsupported (https://github.com/mozilla/source-map/issues/16).
+    // A `url` with a missing, null or undefined `map` keeps this error, which
+    // says so, instead of failing on the `map`.
+    if (s.url && s.map == null) {
       throw new Error('Support for url field in sections not implemented.');
     }
     var offset = util.getArg(s, 'offset');
@@ -115305,14 +115559,20 @@ function IndexedSourceMapConsumer(aSourceMap, aSourceMapURL) {
     var offsetColumn = util.getArg(offset, 'column');
 
     if (!isValidOffset(offsetLine) || !isValidOffset(offsetColumn)) {
-      throw new Error('Section offset line and column must be non-negative integers.');
+      throw new Error(
+        'Section offset line and column must be non-negative integers.'
+      );
     }
     if (offsetLine > MAX_SECTION_OFFSET_LINE) {
-      throw new Error('Section offset line must not exceed ' + MAX_SECTION_OFFSET_LINE + '.');
+      throw new Error(
+        'Section offset line must not exceed ' + MAX_SECTION_OFFSET_LINE + '.'
+      );
     }
 
-    if (offsetLine < lastOffset.line ||
-        (offsetLine === lastOffset.line && offsetColumn < lastOffset.column)) {
+    if (
+      offsetLine < lastOffset.line ||
+      (offsetLine === lastOffset.line && offsetColumn < lastOffset.column)
+    ) {
       throw new Error('Section offsets must be ordered and non-overlapping.');
     }
     lastOffset = offset;
@@ -115323,26 +115583,54 @@ function IndexedSourceMapConsumer(aSourceMap, aSourceMapURL) {
     // bound to the total.
     var totalOffsetLine = offsetLine + (consumer._maxOffsetLine || 0);
     if (totalOffsetLine > MAX_SECTION_OFFSET_LINE) {
-      throw new Error('Section offset line must not exceed ' + MAX_SECTION_OFFSET_LINE +
-                      ', including offsets of nested sections.');
+      throw new Error(
+        'Section offset line must not exceed ' +
+          MAX_SECTION_OFFSET_LINE +
+          ', including offsets of nested sections.'
+      );
     }
     if (totalOffsetLine > maxOffsetLine) {
       maxOffsetLine = totalOffsetLine;
     }
+
+    // `sources` lists the sources of every section in order, so a section's
+    // indices are shifted by the number of sources before it.
+    for (var i = 0; i < consumer.ignoreList.length; i++) {
+      ignoreList.push(sourceCount + consumer.ignoreList[i]);
+    }
+    sourceCount += countSources(consumer);
 
     return {
       generatedOffset: {
         // The offset fields are 0-based, but we use 1-based indices when
         // encoding/decoding from VLQ.
         generatedLine: offsetLine + 1,
-        generatedColumn: offsetColumn + 1
+        generatedColumn: offsetColumn + 1,
       },
-      consumer: consumer
-    }
+      consumer: consumer,
+    };
   });
 
   // The largest offset.line of any section, including nested sections.
   this._maxOffsetLine = maxOffsetLine;
+  this.ignoreList = ignoreList;
+  this._sourceCount = sourceCount;
+  // ECMA-426 reads an index map's `file` too, and one that isn't a string as
+  // null: https://tc39.es/ecma426/#sec-DecodeIndexSourceMap. Without a
+  // `file`, the property stays unset, so `file` is undefined as before.
+  if (file !== undefined) {
+    this.file = typeof file === 'string' ? file : null;
+  }
+}
+
+/**
+ * The length of `aConsumer.sources`, without building that array: for a
+ * nested indexed map, that would copy every source at each level.
+ */
+function countSources(aConsumer) {
+  return aConsumer instanceof IndexedSourceMapConsumer
+    ? aConsumer._sourceCount
+    : aConsumer._absoluteSources.length;
 }
 
 /**
@@ -115351,10 +115639,12 @@ function IndexedSourceMapConsumer(aSourceMap, aSourceMapURL) {
  * strings, fractions, etc).
  */
 function isValidOffset(aValue) {
-  return typeof aValue === 'number' &&
+  return (
+    typeof aValue === 'number' &&
     aValue >= 0 &&
     aValue <= 9007199254740991 && // Number.MAX_SAFE_INTEGER
-    Math.floor(aValue) === aValue;
+    Math.floor(aValue) === aValue
+  );
 }
 
 IndexedSourceMapConsumer.prototype = Object.create(SourceMapConsumer.prototype);
@@ -115381,7 +115671,7 @@ Object.defineProperty(IndexedSourceMapConsumer.prototype, 'sources', {
       }
     }
     return sources;
-  }
+  },
 });
 
 /**
@@ -115407,21 +115697,27 @@ IndexedSourceMapConsumer.prototype.originalPositionFor =
   function IndexedSourceMapConsumer_originalPositionFor(aArgs) {
     var needle = {
       generatedLine: util.getArg(aArgs, 'line'),
-      generatedColumn: util.getArg(aArgs, 'column')
+      generatedColumn: util.getArg(aArgs, 'column'),
     };
 
     // Find the section containing the generated position we're trying to map
     // to an original position.
-    var sectionIndex = binarySearch.search(needle, this._sections,
-      function(needle, section) {
+    var sectionIndex = binarySearch.search(
+      needle,
+      this._sections,
+      function (needle, section) {
         var cmp = needle.generatedLine - section.generatedOffset.generatedLine;
         if (cmp) {
           return cmp;
         }
 
-        return (needle.generatedColumn -
-                section.generatedOffset.generatedColumn);
-      });
+        // The needle's column is 0-based, generatedOffset.generatedColumn is
+        // 1-based.
+        return (
+          needle.generatedColumn - (section.generatedOffset.generatedColumn - 1)
+        );
+      }
+    );
     var section = this._sections[sectionIndex];
 
     if (!section) {
@@ -115429,18 +115725,18 @@ IndexedSourceMapConsumer.prototype.originalPositionFor =
         source: null,
         line: null,
         column: null,
-        name: null
+        name: null,
       };
     }
 
     return section.consumer.originalPositionFor({
-      line: needle.generatedLine -
-        (section.generatedOffset.generatedLine - 1),
-      column: needle.generatedColumn -
+      line: needle.generatedLine - (section.generatedOffset.generatedLine - 1),
+      column:
+        needle.generatedColumn -
         (section.generatedOffset.generatedLine === needle.generatedLine
-         ? section.generatedOffset.generatedColumn - 1
-         : 0),
-      bias: aArgs.bias
+          ? section.generatedOffset.generatedColumn - 1
+          : 0),
+      bias: aArgs.bias,
     });
   };
 
@@ -115462,69 +115758,113 @@ IndexedSourceMapConsumer.prototype.hasContentsOfAllSources =
  */
 IndexedSourceMapConsumer.prototype.sourceContentFor =
   function IndexedSourceMapConsumer_sourceContentFor(aSource, nullOnMissing) {
+    // Looking a source up in a section with a sourceRoot throws when
+    // util.relative() can't take the source or the sourceRoot: a source that
+    // isn't a string, or an invalid sourceRoot such as 0. Such a section is
+    // skipped, so that another section can still have the source, and its
+    // error is thrown if none has it.
+    var error = null;
     for (var i = 0; i < this._sections.length; i++) {
       var section = this._sections[i];
 
-      var content = section.consumer.sourceContentFor(aSource, true);
+      var content;
+      try {
+        content = section.consumer.sourceContentFor(aSource, true);
+      } catch (e) {
+        if (error === null) {
+          error = e;
+        }
+        continue;
+      }
       if (content || content === '') {
         return content;
       }
     }
-    if (nullOnMissing) {
-      return null;
-    }
-    else {
+    // A source that's in the map but has no content gives null, as it does
+    // with BasicSourceMapConsumer. Only a source that isn't in the map throws.
+    if (error === null) {
+      if (nullOnMissing || hasSource(this, aSource)) {
+        return null;
+      }
       throw new Error('"' + aSource + '" is not in the SourceMap.');
     }
+    // A section's lookup threw and no section had content for the source.
+    // The lookup used to stop at that error, also with nullOnMissing.
+    if (hasSource(this, aSource)) {
+      return null;
+    }
+    throw error;
   };
 
 /**
- * Returns the generated line and column information for the original source,
- * line, and column positions provided. The only argument is an object with
- * the following properties:
- *
- *   - source: The filename of the original source.
- *   - line: The line number in the original source.  The line number
- *     is 1-based.
- *   - column: The column number in the original source.  The column
- *     number is 0-based.
- *
- * and an object is returned with the following properties:
- *
- *   - line: The line number in the generated source, or null.  The
- *     line number is 1-based. 
- *   - column: The column number in the generated source, or null.
- *     The column number is 0-based.
+ * Whether aSource is one of aConsumer's sources, under any name its
+ * sourceContentFor() accepts. Doesn't parse the mappings.
  */
-IndexedSourceMapConsumer.prototype.generatedPositionFor =
-  function IndexedSourceMapConsumer_generatedPositionFor(aArgs) {
-    for (var i = 0; i < this._sections.length; i++) {
-      var section = this._sections[i];
+function hasSource(aConsumer, aSource) {
+  if (aConsumer instanceof IndexedSourceMapConsumer) {
+    return aConsumer._sections.some(function (section) {
+      return hasSource(section.consumer, aSource);
+    });
+  }
+  try {
+    return aConsumer._sourceContentIndex(aSource) >= 0;
+  } catch (e) {
+    // A source or sourceRoot util.relative() can't take: see
+    // IndexedSourceMapConsumer#sourceContentFor().
+    return false;
+  }
+}
 
-      // Only consider this section if the requested source is in the list of
-      // sources of the consumer.
-      if (section.consumer._findSourceIndex(util.getArg(aArgs, 'source')) === -1) {
-        continue;
-      }
-      var generatedPosition = section.consumer.generatedPositionFor(aArgs);
-      if (generatedPosition) {
-        var ret = {
-          line: generatedPosition.line +
-            (section.generatedOffset.generatedLine - 1),
-          column: generatedPosition.column +
-            (section.generatedOffset.generatedLine === generatedPosition.line
-             ? section.generatedOffset.generatedColumn - 1
-             : 0)
-        };
-        return ret;
-      }
+// SourceMapConsumer.prototype.allGeneratedPositionsFor and
+// BasicSourceMapConsumer.prototype.generatedPositionFor search
+// this._originalMappings, which holds the mappings of every section with
+// their generated positions already shifted by the section offset. They need
+// these two methods.
+
+/**
+ * Returns the index of a source in this._sources, which holds the URLs of
+ * the sources that have mappings, or -1. Accepts any name a section
+ * accepts: relative to the section's sourceRoot or a URL from `sources`.
+ */
+IndexedSourceMapConsumer.prototype._findSourceIndex = function (aSource) {
+  // this._sources is filled in by _parseMappings, which runs on first access
+  // to the mappings.
+  this._generatedMappings;
+
+  for (var i = 0; i < this._sections.length; i++) {
+    var consumer = this._sections[i].consumer;
+    var index = consumer._findSourceIndex(aSource);
+    if (index === -1) {
+      continue;
     }
 
-    return {
-      line: null,
-      column: null
-    };
-  };
+    // The same URL _parseMappings stores the source under.
+    var url = util.computeSourceURL(
+      consumer.sourceRoot,
+      consumer._sources.at(index),
+      this._sourceMapURL
+    );
+    if (this._sources.has(url)) {
+      return this._sources.indexOf(url);
+    }
+  }
+
+  return -1;
+};
+
+IndexedSourceMapConsumer.prototype._findMapping =
+  BasicSourceMapConsumer.prototype._findMapping;
+
+// Searching the mappings of all sections at once finds the closest mapping
+// across sections, the same as for the map without sections.
+IndexedSourceMapConsumer.prototype.generatedPositionFor =
+  BasicSourceMapConsumer.prototype.generatedPositionFor;
+
+// Computes the spans on this._generatedMappings, the offset-shifted mappings
+// of all sections, which the lookups above return. A mapping's span ends
+// where the next mapping starts, even if that one is in the next section.
+IndexedSourceMapConsumer.prototype.computeColumnSpans =
+  BasicSourceMapConsumer.prototype.computeColumnSpans;
 
 /**
  * Parse the mappings in a string in to a data structure which we can easily
@@ -115538,18 +115878,33 @@ IndexedSourceMapConsumer.prototype._parseMappings =
     for (var i = 0; i < this._sections.length; i++) {
       var section = this._sections[i];
       var sectionMappings = section.consumer._generatedMappings;
+      // Read after _generatedMappings: a nested index map fills in its names
+      // when it parses its mappings.
+      var sectionNameCount = section.consumer._names.toArray().length;
       for (var j = 0; j < sectionMappings.length; j++) {
         var mapping = sectionMappings[j];
 
-        var source = section.consumer._sources.at(mapping.source);
-        if(source !== null) {
-          source = util.computeSourceURL(section.consumer.sourceRoot, source, this._sourceMapURL);
+        // A mapping without a source keeps a null source.
+        var source = null;
+        if (mapping.source !== null) {
+          source = util.computeSourceURL(
+            section.consumer.sourceRoot,
+            section.consumer._sources.at(mapping.source),
+            this._sourceMapURL
+          );
+          this._sources.add(source);
+          source = this._sources.indexOf(source);
         }
-        this._sources.add(source);
-        source = this._sources.indexOf(source);
 
+        // A name index outside the section's names gives no name, which
+        // ECMA-426 allows. Index 0 always did, because it's falsy, so
+        // eachMapping() mustn't start throwing for it.
         var name = null;
-        if (mapping.name) {
+        if (
+          mapping.name !== null &&
+          mapping.name >= 0 &&
+          mapping.name < sectionNameCount
+        ) {
           name = section.consumer._names.at(mapping.name);
           this._names.add(name);
           name = this._names.indexOf(name);
@@ -115558,18 +115913,20 @@ IndexedSourceMapConsumer.prototype._parseMappings =
         // The mappings coming from the consumer for the section have
         // generated positions relative to the start of the section, so we
         // need to offset them to be relative to the start of the concatenated
-        // generated file.
+        // generated file. The column offset only applies to the section's
+        // first line.
         var adjustedMapping = {
           source: source,
-          generatedLine: mapping.generatedLine +
-            (section.generatedOffset.generatedLine - 1),
-          generatedColumn: mapping.generatedColumn +
-            (section.generatedOffset.generatedLine === mapping.generatedLine
-            ? section.generatedOffset.generatedColumn - 1
-            : 0),
+          generatedLine:
+            mapping.generatedLine + (section.generatedOffset.generatedLine - 1),
+          generatedColumn:
+            mapping.generatedColumn +
+            (mapping.generatedLine === 1
+              ? section.generatedOffset.generatedColumn - 1
+              : 0),
           originalLine: mapping.originalLine,
           originalColumn: mapping.originalColumn,
-          name: name
+          name: name,
         };
 
         this.__generatedMappings.push(adjustedMapping);
@@ -115579,7 +115936,10 @@ IndexedSourceMapConsumer.prototype._parseMappings =
       }
     }
 
-    quickSort(this.__generatedMappings, util.compareByGeneratedPositionsDeflated);
+    quickSort(
+      this.__generatedMappings,
+      util.compareByGeneratedPositionsDeflated
+    );
     quickSort(this.__originalMappings, util.compareByOriginalPositions);
   };
 
@@ -115618,11 +115978,18 @@ function SourceMapGenerator(aArgs) {
   this._file = util.getArg(aArgs, 'file', null);
   this._sourceRoot = util.getArg(aArgs, 'sourceRoot', null);
   this._skipValidation = util.getArg(aArgs, 'skipValidation', false);
-  this._ignoreInvalidMapping = util.getArg(aArgs, 'ignoreInvalidMapping', false);
+  this._ignoreInvalidMapping = util.getArg(
+    aArgs,
+    'ignoreInvalidMapping',
+    false
+  );
   this._sources = new ArraySet();
   this._names = new ArraySet();
   this._mappings = new MappingList();
   this._sourcesContents = null;
+  this._ignoredSources = null;
+  // Set by SourceMapGenerator.fromSourceMap().
+  this._fromSourceMapContents = null;
 }
 
 SourceMapGenerator.prototype._version = 3;
@@ -115632,56 +115999,94 @@ SourceMapGenerator.prototype._version = 3;
  *
  * @param aSourceMapConsumer The SourceMap.
  */
-SourceMapGenerator.fromSourceMap =
-  function SourceMapGenerator_fromSourceMap(aSourceMapConsumer, generatorOps) {
-    var sourceRoot = aSourceMapConsumer.sourceRoot;
-    var generator = new SourceMapGenerator(Object.assign(generatorOps || {}, {
+SourceMapGenerator.fromSourceMap = function SourceMapGenerator_fromSourceMap(
+  aSourceMapConsumer,
+  generatorOps
+) {
+  var sourceRoot = aSourceMapConsumer.sourceRoot;
+  var generator = new SourceMapGenerator(
+    Object.assign(generatorOps || {}, {
       file: aSourceMapConsumer.file,
-      sourceRoot: sourceRoot
-    }));
-    aSourceMapConsumer.eachMapping(function (mapping) {
-      var newMapping = {
-        generated: {
-          line: mapping.generatedLine,
-          column: mapping.generatedColumn
-        }
+      sourceRoot: sourceRoot,
+    })
+  );
+  aSourceMapConsumer.eachMapping(function (mapping) {
+    var newMapping = {
+      generated: {
+        line: mapping.generatedLine,
+        column: mapping.generatedColumn,
+      },
+    };
+
+    if (mapping.source != null) {
+      newMapping.source = mapping.source;
+      if (sourceRoot != null) {
+        newMapping.source = util.relative(sourceRoot, newMapping.source);
+      }
+
+      newMapping.original = {
+        line: mapping.originalLine,
+        column: mapping.originalColumn,
       };
 
-      if (mapping.source != null) {
-        newMapping.source = mapping.source;
-        if (sourceRoot != null) {
-          newMapping.source = util.relative(sourceRoot, newMapping.source);
-        }
-
-        newMapping.original = {
-          line: mapping.originalLine,
-          column: mapping.originalColumn
-        };
-
-        if (mapping.name != null) {
-          newMapping.name = mapping.name;
-        }
+      if (mapping.name != null) {
+        newMapping.name = mapping.name;
       }
+    }
 
-      generator.addMapping(newMapping);
-    });
-    aSourceMapConsumer.sources.forEach(function (sourceFile) {
-      var sourceRelative = sourceFile;
-      if (sourceRoot !== null) {
-        sourceRelative = util.relative(sourceRoot, sourceFile);
-      }
+    generator.addMapping(newMapping);
+  });
+  // A consumer from a version of source-map-js before ignoreList, or from
+  // another library, may have no ignoreList.
+  var isIgnored = [];
+  (aSourceMapConsumer.ignoreList || []).forEach(function (index) {
+    isIgnored[index] = true;
+  });
+  var contents = Object.create(null);
+  aSourceMapConsumer.sources.forEach(function (sourceFile, index) {
+    var sourceRelative = sourceFile;
+    // An IndexedSourceMapConsumer has no sourceRoot: it's undefined.
+    if (sourceRoot != null) {
+      sourceRelative = util.relative(sourceRoot, sourceFile);
+    }
 
-      if (!generator._sources.has(sourceRelative)) {
-        generator._sources.add(sourceRelative);
-      }
+    if (!generator._sources.has(sourceRelative)) {
+      generator._sources.add(sourceRelative);
+    }
 
-      var content = aSourceMapConsumer.sourceContentFor(sourceFile);
-      if (content != null) {
-        generator.setSourceContent(sourceFile, content);
+    // Every source is in the map, so null only means it has no content.
+    // IndexedSourceMapConsumer throws for that unless asked for null.
+    var content = aSourceMapConsumer.sourceContentFor(sourceFile, true);
+    if (content != null) {
+      generator.setSourceContent(sourceFile, content);
+    }
+
+    if (isIgnored[index]) {
+      generator._setIgnored(sourceRelative);
+    }
+
+    if (sourceRoot != null) {
+      var key = util.toSetString(sourceRelative);
+      if (
+        content != null ||
+        !Object.prototype.hasOwnProperty.call(contents, key)
+      ) {
+        contents[key] = content == null ? null : content;
       }
-    });
-    return generator;
-  };
+    }
+  });
+  // setSourceContent() stores content under the source made relative to the
+  // sourceRoot, and toJSON() makes each source relative to it to look the
+  // content up. The sources here are relative to it already, so making one
+  // relative again can turn it into another: with sourceRoot "src",
+  // src/vendor.js into vendor.js. toJSON() looks up each source's content
+  // here first, by its exact name. setSourceContent() and applySourceMap()
+  // drop this, so that later changes work as they always have.
+  if (sourceRoot != null) {
+    generator._fromSourceMapContents = contents;
+  }
+  return generator;
+};
 
 /**
  * Add a single mapping from original source line and column to the generated
@@ -115726,7 +116131,7 @@ SourceMapGenerator.prototype.addMapping =
       originalLine: original != null && original.line,
       originalColumn: original != null && original.column,
       source: source,
-      name: name
+      name: name,
     });
   };
 
@@ -115735,6 +116140,7 @@ SourceMapGenerator.prototype.addMapping =
  */
 SourceMapGenerator.prototype.setSourceContent =
   function SourceMapGenerator_setSourceContent(aSourceFile, aSourceContent) {
+    this._fromSourceMapContents = null;
     var source = aSourceFile;
     if (this._sourceRoot != null) {
       source = util.relative(this._sourceRoot, source);
@@ -115758,6 +116164,20 @@ SourceMapGenerator.prototype.setSourceContent =
   };
 
 /**
+ * Mark a source as third-party code, for the `ignoreList` field. aSource is
+ * the name as the generator stores it in `sources`, already relative to the
+ * sourceRoot. Applying the sourceRoot again could turn it into another
+ * source's name.
+ */
+SourceMapGenerator.prototype._setIgnored =
+  function SourceMapGenerator_setIgnored(aSource) {
+    if (!this._ignoredSources) {
+      this._ignoredSources = Object.create(null);
+    }
+    this._ignoredSources[util.toSetString(aSource)] = true;
+  };
+
+/**
  * Applies the mappings of a sub-source-map for a specific source file to the
  * source map being generated. Each mapping to the supplied source file is
  * rewritten using the supplied source map. Note: The resolution for the
@@ -115774,14 +116194,19 @@ SourceMapGenerator.prototype.setSourceContent =
  *        relative to the SourceMapGenerator.
  */
 SourceMapGenerator.prototype.applySourceMap =
-  function SourceMapGenerator_applySourceMap(aSourceMapConsumer, aSourceFile, aSourceMapPath) {
+  function SourceMapGenerator_applySourceMap(
+    aSourceMapConsumer,
+    aSourceFile,
+    aSourceMapPath
+  ) {
+    this._fromSourceMapContents = null;
     var sourceFile = aSourceFile;
     // If aSourceFile is omitted, we will use the file property of the SourceMap
     if (aSourceFile == null) {
       if (aSourceMapConsumer.file == null) {
         throw new Error(
           'SourceMapGenerator.prototype.applySourceMap requires either an explicit source file, ' +
-          'or the source map\'s "file" property. Both were omitted.'
+            'or the source map\'s "file" property. Both were omitted.'
         );
       }
       sourceFile = aSourceMapConsumer.file;
@@ -115802,13 +116227,13 @@ SourceMapGenerator.prototype.applySourceMap =
         // Check if it can be mapped by the source map, then update the mapping.
         var original = aSourceMapConsumer.originalPositionFor({
           line: mapping.originalLine,
-          column: mapping.originalColumn
+          column: mapping.originalColumn,
         });
         if (original.source != null) {
           // Copy mapping
           mapping.source = original.source;
           if (aSourceMapPath != null) {
-            mapping.source = util.join(aSourceMapPath, mapping.source)
+            mapping.source = util.join(aSourceMapPath, mapping.source);
           }
           if (sourceRoot != null) {
             mapping.source = util.relative(sourceRoot, mapping.source);
@@ -115830,14 +116255,15 @@ SourceMapGenerator.prototype.applySourceMap =
       if (name != null && !newNames.has(name)) {
         newNames.add(name);
       }
-
     }, this);
     this._sources = newSources;
     this._names = newNames;
 
     // Copy sourcesContents of applied map.
     aSourceMapConsumer.sources.forEach(function (sourceFile) {
-      var content = aSourceMapConsumer.sourceContentFor(sourceFile);
+      // Every source is in the map, so null only means it has no content.
+      // IndexedSourceMapConsumer throws for that unless asked for null.
+      var content = aSourceMapConsumer.sourceContentFor(sourceFile, true);
       if (content != null) {
         if (aSourceMapPath != null) {
           sourceFile = util.join(aSourceMapPath, sourceFile);
@@ -115862,16 +116288,25 @@ SourceMapGenerator.prototype.applySourceMap =
  * in to one of these categories.
  */
 SourceMapGenerator.prototype._validateMapping =
-  function SourceMapGenerator_validateMapping(aGenerated, aOriginal, aSource,
-                                              aName) {
+  function SourceMapGenerator_validateMapping(
+    aGenerated,
+    aOriginal,
+    aSource,
+    aName
+  ) {
     // When aOriginal is truthy but has empty values for .line and .column,
     // it is most likely a programmer error. In this case we throw a very
     // specific error message to try to guide them the right way.
     // For example: https://github.com/Polymer/polymer-bundler/pull/519
-    if (aOriginal && typeof aOriginal.line !== 'number' && typeof aOriginal.column !== 'number') {
-      var message = 'original.line and original.column are not numbers -- you probably meant to omit ' +
-      'the original mapping entirely and only map the generated position. If so, pass ' +
-      'null for the original mapping instead of an object with empty or null values.'
+    if (
+      aOriginal &&
+      typeof aOriginal.line !== 'number' &&
+      typeof aOriginal.column !== 'number'
+    ) {
+      var message =
+        'original.line and original.column are not numbers -- you probably meant to omit ' +
+        'the original mapping entirely and only map the generated position. If so, pass ' +
+        'null for the original mapping instead of an object with empty or null values.';
 
       if (this._ignoreInvalidMapping) {
         if (typeof console !== 'undefined' && console.warn) {
@@ -115883,27 +116318,42 @@ SourceMapGenerator.prototype._validateMapping =
       }
     }
 
-    if (aGenerated && 'line' in aGenerated && 'column' in aGenerated
-        && aGenerated.line > 0 && aGenerated.column >= 0
-        && !aOriginal && !aSource && !aName) {
+    if (
+      aGenerated &&
+      'line' in aGenerated &&
+      'column' in aGenerated &&
+      aGenerated.line > 0 &&
+      aGenerated.column >= 0 &&
+      !aOriginal &&
+      !aSource &&
+      !aName
+    ) {
       // Case 1.
       return;
-    }
-    else if (aGenerated && 'line' in aGenerated && 'column' in aGenerated
-             && aOriginal && 'line' in aOriginal && 'column' in aOriginal
-             && aGenerated.line > 0 && aGenerated.column >= 0
-             && aOriginal.line > 0 && aOriginal.column >= 0
-             && aSource) {
+    } else if (
+      aGenerated &&
+      'line' in aGenerated &&
+      'column' in aGenerated &&
+      aOriginal &&
+      'line' in aOriginal &&
+      'column' in aOriginal &&
+      aGenerated.line > 0 &&
+      aGenerated.column >= 0 &&
+      aOriginal.line > 0 &&
+      aOriginal.column >= 0 &&
+      aSource
+    ) {
       // Cases 2 and 3.
       return;
-    }
-    else {
-      var message = 'Invalid mapping: ' + JSON.stringify({
-        generated: aGenerated,
-        source: aSource,
-        original: aOriginal,
-        name: aName
-      });
+    } else {
+      var message =
+        'Invalid mapping: ' +
+        JSON.stringify({
+          generated: aGenerated,
+          source: aSource,
+          original: aOriginal,
+          name: aName,
+        });
 
       if (this._ignoreInvalidMapping) {
         if (typeof console !== 'undefined' && console.warn) {
@@ -115911,7 +116361,7 @@ SourceMapGenerator.prototype._validateMapping =
         }
         return false;
       } else {
-        throw new Error(message)
+        throw new Error(message);
       }
     }
   };
@@ -115937,7 +116387,7 @@ SourceMapGenerator.prototype._serializeMappings =
     var mappings = this._mappings.toArray();
     for (var i = 0, len = mappings.length; i < len; i++) {
       mapping = mappings[i];
-      next = ''
+      next = '';
 
       if (mapping.generatedLine !== previousGeneratedLine) {
         previousGeneratedColumn = 0;
@@ -115947,18 +116397,20 @@ SourceMapGenerator.prototype._serializeMappings =
         var lineDelta = mapping.generatedLine - previousGeneratedLine;
         next += lineDelta === 1 ? ';' : ';'.repeat(lineDelta);
         previousGeneratedLine = mapping.generatedLine;
-      }
-      else {
+      } else {
         if (i > 0) {
-          if (!util.compareByGeneratedPositionsInflated(mapping, mappings[i - 1])) {
+          if (
+            !util.compareByGeneratedPositionsInflated(mapping, mappings[i - 1])
+          ) {
             continue;
           }
           next += ',';
         }
       }
 
-      next += base64VLQ.encode(mapping.generatedColumn
-                                 - previousGeneratedColumn);
+      next += base64VLQ.encode(
+        mapping.generatedColumn - previousGeneratedColumn
+      );
       previousGeneratedColumn = mapping.generatedColumn;
 
       if (mapping.source != null) {
@@ -115967,12 +116419,14 @@ SourceMapGenerator.prototype._serializeMappings =
         previousSource = sourceIdx;
 
         // lines are stored 0-based in SourceMap spec version 3
-        next += base64VLQ.encode(mapping.originalLine - 1
-                                   - previousOriginalLine);
+        next += base64VLQ.encode(
+          mapping.originalLine - 1 - previousOriginalLine
+        );
         previousOriginalLine = mapping.originalLine - 1;
 
-        next += base64VLQ.encode(mapping.originalColumn
-                                   - previousOriginalColumn);
+        next += base64VLQ.encode(
+          mapping.originalColumn - previousOriginalColumn
+        );
         previousOriginalColumn = mapping.originalColumn;
 
         if (mapping.name != null) {
@@ -115994,6 +116448,13 @@ SourceMapGenerator.prototype._generateSourcesContent =
       if (!this._sourcesContents) {
         return null;
       }
+      var exact = this._fromSourceMapContents;
+      if (exact) {
+        var exactKey = util.toSetString(source);
+        if (Object.prototype.hasOwnProperty.call(exact, exactKey)) {
+          return exact[exactKey];
+        }
+      }
       if (aSourceRoot != null) {
         source = util.relative(aSourceRoot, source);
       }
@@ -116005,36 +116466,61 @@ SourceMapGenerator.prototype._generateSourcesContent =
   };
 
 /**
+ * The indices of the ignored sources in aSources, the generator's `sources`,
+ * for the `ignoreList` field.
+ */
+SourceMapGenerator.prototype._generateIgnoreList =
+  function SourceMapGenerator_generateIgnoreList(aSources) {
+    var ignoreList = [];
+    if (!this._ignoredSources) {
+      return ignoreList;
+    }
+    for (var i = 0; i < aSources.length; i++) {
+      if (util.toSetString(aSources[i]) in this._ignoredSources) {
+        ignoreList.push(i);
+      }
+    }
+    return ignoreList;
+  };
+
+/**
  * Externalize the source map.
  */
-SourceMapGenerator.prototype.toJSON =
-  function SourceMapGenerator_toJSON() {
-    var map = {
-      version: this._version,
-      sources: this._sources.toArray(),
-      names: this._names.toArray(),
-      mappings: this._serializeMappings()
-    };
-    if (this._file != null) {
-      map.file = this._file;
-    }
-    if (this._sourceRoot != null) {
-      map.sourceRoot = this._sourceRoot;
-    }
-    if (this._sourcesContents) {
-      map.sourcesContent = this._generateSourcesContent(map.sources, map.sourceRoot);
-    }
-
-    return map;
+SourceMapGenerator.prototype.toJSON = function SourceMapGenerator_toJSON() {
+  var map = {
+    version: this._version,
+    sources: this._sources.toArray(),
+    names: this._names.toArray(),
+    mappings: this._serializeMappings(),
   };
+  if (this._file != null) {
+    map.file = this._file;
+  }
+  if (this._sourceRoot != null) {
+    map.sourceRoot = this._sourceRoot;
+  }
+  if (this._sourcesContents) {
+    map.sourcesContent = this._generateSourcesContent(
+      map.sources,
+      map.sourceRoot
+    );
+  }
+  if (this._ignoredSources) {
+    var ignoreList = this._generateIgnoreList(map.sources);
+    if (ignoreList.length > 0) {
+      map.ignoreList = ignoreList;
+    }
+  }
+
+  return map;
+};
 
 /**
  * Render the source map being generated to a string.
  */
-SourceMapGenerator.prototype.toString =
-  function SourceMapGenerator_toString() {
-    return JSON.stringify(this.toJSON());
-  };
+SourceMapGenerator.prototype.toString = function SourceMapGenerator_toString() {
+  return JSON.stringify(this.toJSON());
+};
 
 exports.SourceMapGenerator = SourceMapGenerator;
 
@@ -116064,7 +116550,7 @@ var NEWLINE_CODE = 10;
 // Private symbol for identifying `SourceNode`s when multiple versions of
 // the source-map library are loaded. This MUST NOT CHANGE across
 // versions!
-var isSourceNode = "$$$isSourceNode$$$";
+var isSourceNode = '$$$isSourceNode$$$';
 
 /**
  * SourceNodes provide a way to abstract over interpolating/concatenating
@@ -116098,7 +116584,11 @@ function SourceNode(aLine, aColumn, aSource, aChunks, aName) {
  *        SourceMapConsumer should be relative to.
  */
 SourceNode.fromStringWithSourceMap =
-  function SourceNode_fromStringWithSourceMap(aGeneratedCode, aSourceMapConsumer, aRelativePath) {
+  function SourceNode_fromStringWithSourceMap(
+    aGeneratedCode,
+    aSourceMapConsumer,
+    aRelativePath
+  ) {
     // The SourceNode we want to fill with the generated code
     // and the SourceMap
     var node = new SourceNode();
@@ -116109,20 +116599,22 @@ SourceNode.fromStringWithSourceMap =
     // Processed fragments are accessed by calling `shiftNextLine`.
     var remainingLines = aGeneratedCode.split(REGEX_NEWLINE);
     var remainingLinesIndex = 0;
-    var shiftNextLine = function() {
+    var shiftNextLine = function () {
       var lineContents = getNextLine();
       // The last line of a file might not have a newline.
-      var newLine = getNextLine() || "";
+      var newLine = getNextLine() || '';
       return lineContents + newLine;
 
       function getNextLine() {
-        return remainingLinesIndex < remainingLines.length ?
-            remainingLines[remainingLinesIndex++] : undefined;
+        return remainingLinesIndex < remainingLines.length
+          ? remainingLines[remainingLinesIndex++]
+          : undefined;
       }
     };
 
     // We need to remember the position of "remainingLines"
-    var lastGeneratedLine = 1, lastGeneratedColumn = 0;
+    var lastGeneratedLine = 1,
+      lastGeneratedColumn = 0;
 
     // The generate SourceNodes we need a code range.
     // To extract it current and last mapping is used.
@@ -116144,10 +116636,13 @@ SourceNode.fromStringWithSourceMap =
           // Associate the code between "lastGeneratedColumn" and
           // "mapping.generatedColumn" with "lastMapping"
           var nextLine = remainingLines[remainingLinesIndex] || '';
-          var code = nextLine.substr(0, mapping.generatedColumn -
-                                        lastGeneratedColumn);
-          remainingLines[remainingLinesIndex] = nextLine.substr(mapping.generatedColumn -
-                                              lastGeneratedColumn);
+          var code = nextLine.substr(
+            0,
+            mapping.generatedColumn - lastGeneratedColumn
+          );
+          remainingLines[remainingLinesIndex] = nextLine.substr(
+            mapping.generatedColumn - lastGeneratedColumn
+          );
           lastGeneratedColumn = mapping.generatedColumn;
           addMappingWithCode(lastMapping, code);
           // No more remaining code, continue
@@ -116172,7 +116667,9 @@ SourceNode.fromStringWithSourceMap =
       if (lastGeneratedColumn < mapping.generatedColumn) {
         var nextLine = remainingLines[remainingLinesIndex] || '';
         node.add(nextLine.substr(0, mapping.generatedColumn));
-        remainingLines[remainingLinesIndex] = nextLine.substr(mapping.generatedColumn);
+        remainingLines[remainingLinesIndex] = nextLine.substr(
+          mapping.generatedColumn
+        );
         lastGeneratedColumn = mapping.generatedColumn;
       }
       lastMapping = mapping;
@@ -116184,12 +116681,14 @@ SourceNode.fromStringWithSourceMap =
         addMappingWithCode(lastMapping, shiftNextLine());
       }
       // and add the remaining lines without any mapping
-      node.add(remainingLines.splice(remainingLinesIndex).join(""));
+      node.add(remainingLines.splice(remainingLinesIndex).join(''));
     }
 
     // Copy sourcesContent into SourceNode
     aSourceMapConsumer.sources.forEach(function (sourceFile) {
-      var content = aSourceMapConsumer.sourceContentFor(sourceFile);
+      // Every source is in the map, so null only means it has no content.
+      // IndexedSourceMapConsumer throws for that unless asked for null.
+      var content = aSourceMapConsumer.sourceContentFor(sourceFile, true);
       if (content != null) {
         if (aRelativePath != null) {
           sourceFile = util.join(aRelativePath, sourceFile);
@@ -116204,14 +116703,21 @@ SourceNode.fromStringWithSourceMap =
       if (mapping === null || mapping.source === undefined) {
         node.add(code);
       } else {
-        var source = aRelativePath
-          ? util.join(aRelativePath, mapping.source)
-          : mapping.source;
-        node.add(new SourceNode(mapping.originalLine,
-                                mapping.originalColumn,
-                                source,
-                                code,
-                                mapping.name));
+        // A mapping without an original position has a null source, and
+        // util.join() can't take it.
+        var source =
+          aRelativePath && mapping.source !== null
+            ? util.join(aRelativePath, mapping.source)
+            : mapping.source;
+        node.add(
+          new SourceNode(
+            mapping.originalLine,
+            mapping.originalColumn,
+            source,
+            code,
+            mapping.name
+          )
+        );
       }
     }
   };
@@ -116227,15 +116733,14 @@ SourceNode.prototype.add = function SourceNode_add(aChunk) {
     aChunk.forEach(function (chunk) {
       this.add(chunk);
     }, this);
-  }
-  else if (aChunk[isSourceNode] || typeof aChunk === "string") {
+  } else if (aChunk[isSourceNode] || typeof aChunk === 'string') {
     if (aChunk) {
       this.children.push(aChunk);
     }
-  }
-  else {
+  } else {
     throw new TypeError(
-      "Expected a SourceNode, string, or an array of SourceNodes and strings. Got " + aChunk
+      'Expected a SourceNode, string, or an array of SourceNodes and strings. Got ' +
+        aChunk
     );
   }
   return this;
@@ -116249,16 +116754,15 @@ SourceNode.prototype.add = function SourceNode_add(aChunk) {
  */
 SourceNode.prototype.prepend = function SourceNode_prepend(aChunk) {
   if (Array.isArray(aChunk)) {
-    for (var i = aChunk.length-1; i >= 0; i--) {
+    for (var i = aChunk.length - 1; i >= 0; i--) {
       this.prepend(aChunk[i]);
     }
-  }
-  else if (aChunk[isSourceNode] || typeof aChunk === "string") {
+  } else if (aChunk[isSourceNode] || typeof aChunk === 'string') {
     this.children.unshift(aChunk);
-  }
-  else {
+  } else {
     throw new TypeError(
-      "Expected a SourceNode, string, or an array of SourceNodes and strings. Got " + aChunk
+      'Expected a SourceNode, string, or an array of SourceNodes and strings. Got ' +
+        aChunk
     );
   }
   return this;
@@ -116277,13 +116781,14 @@ SourceNode.prototype.walk = function SourceNode_walk(aFn) {
     chunk = this.children[i];
     if (chunk[isSourceNode]) {
       chunk.walk(aFn);
-    }
-    else {
+    } else {
       if (chunk !== '') {
-        aFn(chunk, { source: this.source,
-                     line: this.line,
-                     column: this.column,
-                     name: this.name });
+        aFn(chunk, {
+          source: this.source,
+          line: this.line,
+          column: this.column,
+          name: this.name,
+        });
       }
     }
   }
@@ -116301,7 +116806,7 @@ SourceNode.prototype.join = function SourceNode_join(aSep) {
   var len = this.children.length;
   if (len > 0) {
     newChildren = [];
-    for (i = 0; i < len-1; i++) {
+    for (i = 0; i < len - 1; i++) {
       newChildren.push(this.children[i]);
       newChildren.push(aSep);
     }
@@ -116318,15 +116823,20 @@ SourceNode.prototype.join = function SourceNode_join(aSep) {
  * @param aPattern The pattern to replace.
  * @param aReplacement The thing to replace the pattern with.
  */
-SourceNode.prototype.replaceRight = function SourceNode_replaceRight(aPattern, aReplacement) {
+SourceNode.prototype.replaceRight = function SourceNode_replaceRight(
+  aPattern,
+  aReplacement
+) {
   var lastChild = this.children[this.children.length - 1];
-  if (lastChild[isSourceNode]) {
+  // Without children, lastChild is undefined and the final branch applies.
+  if (lastChild && lastChild[isSourceNode]) {
     lastChild.replaceRight(aPattern, aReplacement);
-  }
-  else if (typeof lastChild === 'string') {
-    this.children[this.children.length - 1] = lastChild.replace(aPattern, aReplacement);
-  }
-  else {
+  } else if (typeof lastChild === 'string') {
+    this.children[this.children.length - 1] = lastChild.replace(
+      aPattern,
+      aReplacement
+    );
+  } else {
     this.children.push(''.replace(aPattern, aReplacement));
   }
   return this;
@@ -116339,10 +116849,12 @@ SourceNode.prototype.replaceRight = function SourceNode_replaceRight(aPattern, a
  * @param aSourceFile The filename of the source file
  * @param aSourceContent The content of the source file
  */
-SourceNode.prototype.setSourceContent =
-  function SourceNode_setSourceContent(aSourceFile, aSourceContent) {
-    this.sourceContents[util.toSetString(aSourceFile)] = aSourceContent;
-  };
+SourceNode.prototype.setSourceContent = function SourceNode_setSourceContent(
+  aSourceFile,
+  aSourceContent
+) {
+  this.sourceContents[util.toSetString(aSourceFile)] = aSourceContent;
+};
 
 /**
  * Walk over the tree of SourceNodes. The walking function is called for each
@@ -116369,7 +116881,7 @@ SourceNode.prototype.walkSourceContents =
  * and concatenates all the various snippets together to one string.
  */
 SourceNode.prototype.toString = function SourceNode_toString() {
-  var str = "";
+  var str = '';
   this.walk(function (chunk) {
     str += chunk;
   });
@@ -116380,88 +116892,93 @@ SourceNode.prototype.toString = function SourceNode_toString() {
  * Returns the string representation of this source node along with a source
  * map.
  */
-SourceNode.prototype.toStringWithSourceMap = function SourceNode_toStringWithSourceMap(aArgs) {
-  var generated = {
-    code: "",
-    line: 1,
-    column: 0
-  };
-  var map = new SourceMapGenerator(aArgs);
-  var sourceMappingActive = false;
-  var lastOriginalSource = null;
-  var lastOriginalLine = null;
-  var lastOriginalColumn = null;
-  var lastOriginalName = null;
-  this.walk(function (chunk, original) {
-    generated.code += chunk;
-    if (original.source !== null
-        && original.line !== null
-        && original.column !== null) {
-      if(lastOriginalSource !== original.source
-         || lastOriginalLine !== original.line
-         || lastOriginalColumn !== original.column
-         || lastOriginalName !== original.name) {
-        map.addMapping({
-          source: original.source,
-          original: {
-            line: original.line,
-            column: original.column
-          },
-          generated: {
-            line: generated.line,
-            column: generated.column
-          },
-          name: original.name
-        });
-      }
-      lastOriginalSource = original.source;
-      lastOriginalLine = original.line;
-      lastOriginalColumn = original.column;
-      lastOriginalName = original.name;
-      sourceMappingActive = true;
-    } else if (sourceMappingActive) {
-      map.addMapping({
-        generated: {
-          line: generated.line,
-          column: generated.column
-        }
-      });
-      lastOriginalSource = null;
-      sourceMappingActive = false;
-    }
-    for (var idx = 0, length = chunk.length; idx < length; idx++) {
-      if (chunk.charCodeAt(idx) === NEWLINE_CODE) {
-        generated.line++;
-        generated.column = 0;
-        // Mappings end at eol
-        if (idx + 1 === length) {
-          lastOriginalSource = null;
-          sourceMappingActive = false;
-        } else if (sourceMappingActive) {
+SourceNode.prototype.toStringWithSourceMap =
+  function SourceNode_toStringWithSourceMap(aArgs) {
+    var generated = {
+      code: '',
+      line: 1,
+      column: 0,
+    };
+    var map = new SourceMapGenerator(aArgs);
+    var sourceMappingActive = false;
+    var lastOriginalSource = null;
+    var lastOriginalLine = null;
+    var lastOriginalColumn = null;
+    var lastOriginalName = null;
+    this.walk(function (chunk, original) {
+      generated.code += chunk;
+      if (
+        original.source !== null &&
+        original.line !== null &&
+        original.column !== null
+      ) {
+        if (
+          lastOriginalSource !== original.source ||
+          lastOriginalLine !== original.line ||
+          lastOriginalColumn !== original.column ||
+          lastOriginalName !== original.name
+        ) {
           map.addMapping({
             source: original.source,
             original: {
               line: original.line,
-              column: original.column
+              column: original.column,
             },
             generated: {
               line: generated.line,
-              column: generated.column
+              column: generated.column,
             },
-            name: original.name
+            name: original.name,
           });
         }
-      } else {
-        generated.column++;
+        lastOriginalSource = original.source;
+        lastOriginalLine = original.line;
+        lastOriginalColumn = original.column;
+        lastOriginalName = original.name;
+        sourceMappingActive = true;
+      } else if (sourceMappingActive) {
+        map.addMapping({
+          generated: {
+            line: generated.line,
+            column: generated.column,
+          },
+        });
+        lastOriginalSource = null;
+        sourceMappingActive = false;
       }
-    }
-  });
-  this.walkSourceContents(function (sourceFile, sourceContent) {
-    map.setSourceContent(sourceFile, sourceContent);
-  });
+      for (var idx = 0, length = chunk.length; idx < length; idx++) {
+        if (chunk.charCodeAt(idx) === NEWLINE_CODE) {
+          generated.line++;
+          generated.column = 0;
+          // Mappings end at eol
+          if (idx + 1 === length) {
+            lastOriginalSource = null;
+            sourceMappingActive = false;
+          } else if (sourceMappingActive) {
+            map.addMapping({
+              source: original.source,
+              original: {
+                line: original.line,
+                column: original.column,
+              },
+              generated: {
+                line: generated.line,
+                column: generated.column,
+              },
+              name: original.name,
+            });
+          }
+        } else {
+          generated.column++;
+        }
+      }
+    });
+    this.walkSourceContents(function (sourceFile, sourceContent) {
+      map.setSourceContent(sourceFile, sourceContent);
+    });
 
-  return { code: generated.code, map: map };
-};
+    return { code: generated.code, map: map };
+  };
 
 exports.SourceNode = SourceNode;
 
@@ -116499,7 +117016,8 @@ function getArg(aArgs, aName, aDefaultValue) {
 }
 exports.getArg = getArg;
 
-var urlRegexp = /^(?:([\w+\-.]+):)?\/\/(?:(\w+:\w+)@)?([\w.-]*)(?::(\d+))?(.*)$/;
+var urlRegexp =
+  /^(?:([\w+\-.]+):)?\/\/(?:(\w+:\w+)@)?([\w.-]*)(?::(\d+))?(.*)$/;
 var dataUrlRegexp = /^data:.+\,.+$/;
 
 function urlParse(aUrl) {
@@ -116512,7 +117030,7 @@ function urlParse(aUrl) {
     auth: match[2],
     host: match[3],
     port: match[4],
-    path: match[5]
+    path: match[5],
   };
 }
 exports.urlParse = urlParse;
@@ -116530,7 +117048,7 @@ function urlGenerate(aParsedUrl) {
     url += aParsedUrl.host;
   }
   if (aParsedUrl.port) {
-    url += ":" + aParsedUrl.port
+    url += ':' + aParsedUrl.port;
   }
   if (aParsedUrl.path) {
     url += aParsedUrl.path;
@@ -116551,7 +117069,7 @@ var MAX_CACHED_INPUTS = 32;
 function lruMemoize(f) {
   var cache = [];
 
-  return function(input) {
+  return function (input) {
     for (var i = 0; i < cache.length; i++) {
       if (cache[i].input === input) {
         var temp = cache[0];
@@ -116604,13 +117122,13 @@ var normalize = lruMemoize(function normalize(aPath) {
   var i = 0;
   while (true) {
     start = i;
-    i = path.indexOf("/", start);
+    i = path.indexOf('/', start);
     if (i === -1) {
       parts.push(path.slice(start));
       break;
     } else {
       parts.push(path.slice(start, i));
-      while (i < path.length && path[i] === "/") {
+      while (i < path.length && path[i] === '/') {
         i++;
       }
     }
@@ -116666,11 +117184,11 @@ exports.normalize = normalize;
  * - Joining for example 'http://' and 'www.example.com' is also supported.
  */
 function join(aRoot, aPath) {
-  if (aRoot === "") {
-    aRoot = ".";
+  if (aRoot === '') {
+    aRoot = '.';
   }
-  if (aPath === "") {
-    aPath = ".";
+  if (aPath === '') {
+    aPath = '.';
   }
   var aPathUrl = urlParse(aPath);
   var aRootUrl = urlParse(aRoot);
@@ -116696,9 +117214,10 @@ function join(aRoot, aPath) {
     return urlGenerate(aRootUrl);
   }
 
-  var joined = aPath.charAt(0) === '/'
-    ? aPath
-    : normalize(aRoot.replace(/\/+$/, '') + '/' + aPath);
+  var joined =
+    aPath.charAt(0) === '/'
+      ? aPath
+      : normalize(aRoot.replace(/\/+$/, '') + '/' + aPath);
 
   if (aRootUrl) {
     aRootUrl.path = joined;
@@ -116719,8 +117238,8 @@ exports.isAbsolute = function (aPath) {
  * @param aPath The path or URL to be made relative to aRoot.
  */
 function relative(aRoot, aPath) {
-  if (aRoot === "") {
-    aRoot = ".";
+  if (aRoot === '') {
+    aRoot = '.';
   }
 
   aRoot = aRoot.replace(/\/$/, '');
@@ -116731,7 +117250,7 @@ function relative(aRoot, aPath) {
   // a prefix that fits, or we run out of components to remove.
   var level = 0;
   while (aPath.indexOf(aRoot + '/') !== 0) {
-    var index = aRoot.lastIndexOf("/");
+    var index = aRoot.lastIndexOf('/');
     if (index < 0) {
       return aPath;
     }
@@ -116748,16 +117267,16 @@ function relative(aRoot, aPath) {
   }
 
   // Make sure we add a "../" for each component we removed from the root.
-  return Array(level + 1).join("../") + aPath.substr(aRoot.length + 1);
+  return Array(level + 1).join('../') + aPath.substr(aRoot.length + 1);
 }
 exports.relative = relative;
 
 var supportsNullProto = (function () {
   var obj = Object.create(null);
   return !('__proto__' in obj);
-}());
+})();
 
-function identity (s) {
+function identity(s) {
   return s;
 }
 
@@ -116799,15 +117318,17 @@ function isProtoString(s) {
     return false;
   }
 
-  if (s.charCodeAt(length - 1) !== 95  /* '_' */ ||
-      s.charCodeAt(length - 2) !== 95  /* '_' */ ||
-      s.charCodeAt(length - 3) !== 111 /* 'o' */ ||
-      s.charCodeAt(length - 4) !== 116 /* 't' */ ||
-      s.charCodeAt(length - 5) !== 111 /* 'o' */ ||
-      s.charCodeAt(length - 6) !== 114 /* 'r' */ ||
-      s.charCodeAt(length - 7) !== 112 /* 'p' */ ||
-      s.charCodeAt(length - 8) !== 95  /* '_' */ ||
-      s.charCodeAt(length - 9) !== 95  /* '_' */) {
+  if (
+    s.charCodeAt(length - 1) !== 95 /* '_' */ ||
+    s.charCodeAt(length - 2) !== 95 /* '_' */ ||
+    s.charCodeAt(length - 3) !== 111 /* 'o' */ ||
+    s.charCodeAt(length - 4) !== 116 /* 't' */ ||
+    s.charCodeAt(length - 5) !== 111 /* 'o' */ ||
+    s.charCodeAt(length - 6) !== 114 /* 'r' */ ||
+    s.charCodeAt(length - 7) !== 112 /* 'p' */ ||
+    s.charCodeAt(length - 8) !== 95 /* '_' */ ||
+    s.charCodeAt(length - 9) !== 95 /* '_' */
+  ) {
     return false;
   }
 
@@ -116858,8 +117379,12 @@ function compareByOriginalPositions(mappingA, mappingB, onlyCompareOriginal) {
 }
 exports.compareByOriginalPositions = compareByOriginalPositions;
 
-function compareByOriginalPositionsNoSource(mappingA, mappingB, onlyCompareOriginal) {
-  var cmp
+function compareByOriginalPositionsNoSource(
+  mappingA,
+  mappingB,
+  onlyCompareOriginal
+) {
+  var cmp;
 
   cmp = mappingA.originalLine - mappingB.originalLine;
   if (cmp !== 0) {
@@ -116894,7 +117419,11 @@ exports.compareByOriginalPositionsNoSource = compareByOriginalPositionsNoSource;
  * source/name/original line and column the same. Useful when searching for a
  * mapping with a stubbed out mapping.
  */
-function compareByGeneratedPositionsDeflated(mappingA, mappingB, onlyCompareGenerated) {
+function compareByGeneratedPositionsDeflated(
+  mappingA,
+  mappingB,
+  onlyCompareGenerated
+) {
   var cmp = mappingA.generatedLine - mappingB.generatedLine;
   if (cmp !== 0) {
     return cmp;
@@ -116922,9 +117451,14 @@ function compareByGeneratedPositionsDeflated(mappingA, mappingB, onlyCompareGene
 
   return strcmp(mappingA.name, mappingB.name);
 }
-exports.compareByGeneratedPositionsDeflated = compareByGeneratedPositionsDeflated;
+exports.compareByGeneratedPositionsDeflated =
+  compareByGeneratedPositionsDeflated;
 
-function compareByGeneratedPositionsDeflatedNoLine(mappingA, mappingB, onlyCompareGenerated) {
+function compareByGeneratedPositionsDeflatedNoLine(
+  mappingA,
+  mappingB,
+  onlyCompareGenerated
+) {
   var cmp = mappingA.generatedColumn - mappingB.generatedColumn;
   if (cmp !== 0 || onlyCompareGenerated) {
     return cmp;
@@ -116947,7 +117481,8 @@ function compareByGeneratedPositionsDeflatedNoLine(mappingA, mappingB, onlyCompa
 
   return strcmp(mappingA.name, mappingB.name);
 }
-exports.compareByGeneratedPositionsDeflatedNoLine = compareByGeneratedPositionsDeflatedNoLine;
+exports.compareByGeneratedPositionsDeflatedNoLine =
+  compareByGeneratedPositionsDeflatedNoLine;
 
 function strcmp(aStr1, aStr2) {
   if (aStr1 === aStr2) {
@@ -117001,7 +117536,8 @@ function compareByGeneratedPositionsInflated(mappingA, mappingB) {
 
   return strcmp(mappingA.name, mappingB.name);
 }
-exports.compareByGeneratedPositionsInflated = compareByGeneratedPositionsInflated;
+exports.compareByGeneratedPositionsInflated =
+  compareByGeneratedPositionsInflated;
 
 /**
  * Strip any JSON XSSI avoidance prefix from the string (as documented
@@ -117050,7 +117586,7 @@ function computeSourceURL(sourceRoot, sourceURL, sourceMapURL) {
   if (sourceMapURL) {
     var parsed = urlParse(sourceMapURL);
     if (!parsed) {
-      throw new Error("sourceMapURL could not be parsed");
+      throw new Error('sourceMapURL could not be parsed');
     }
     if (parsed.path) {
       // Strip the last path component, but keep the "/".
@@ -131013,7 +131549,7 @@ const zh_Hans_namespaceObject = /*#__PURE__*/JSON.parse('{"app.author":"作者",
 ;// CONCATENATED MODULE: ./src/app/ui/locales/zh_Hant.json
 const zh_Hant_namespaceObject = /*#__PURE__*/JSON.parse('{"app.author":"作者","app.community":"社群","app.community.bluesky":"藍天","app.community.forum":"論壇","app.community.forumTag":"論壇標籤","app.community.githubDiscussions":"GitHub 討論","app.community.issueTracker":"議題","app.community.lemmy":"Lemmy","app.community.mastodon":"乳齒象","app.community.matrix":"Matrix 房間","app.community.reddit":"Reddit","app.community.slack":"Slack","app.community.telegram":"Telegram 群組","app.contribute":"貢獻","app.contribute.activity.connect.bluesky":"在藍天加入我們","app.contribute.activity.connect.description":"接洽 {{app}} 社群，討論與支援其他使用者","app.contribute.activity.connect.forum":"加入網路論壇","app.contribute.activity.connect.forumTag":"在 OSM 社群論壇檢視 {{app}} 相關的討論","app.contribute.activity.connect.gitHubDiscussions":"加入 GitHub 上的討論","app.contribute.activity.connect.hint":"沒有記錄社群媒體溝通管道。","app.contribute.activity.connect.lemmy":"在 Lemmy 加入","app.contribute.activity.connect.mastodon":"在 Mastodon 上加入","app.contribute.activity.connect.matrix":"在 Matrix 上加入","app.contribute.activity.connect.reddit":"在 Reddit 上加入","app.contribute.activity.connect.slack":"在 Slack 上加入","app.contribute.activity.connect.telegram":"在 Telegram 上加入","app.contribute.activity.connect.title":"連結與幫助其他人","app.contribute.activity.contributeCode.description":"開發新功能，幫忙修理臭蟲，以及複核程式碼","app.contribute.activity.contributeCode.hint":"在 wiki 上沒有記錄原始碼的連結。","app.contribute.activity.contributeCode.title":"一起幫忙寫程式吧","app.contribute.activity.contributeMapData.description":"使用 {{app}} 來新增興趣點的資訊或是其他地圖資料到 OSM","app.contribute.activity.contributeMapData.title":"貢獻地圖資料","app.contribute.activity.contributeTranslation.description":"新增 {{app}} 的翻譯版本來讓全世界的人都能使用","app.contribute.activity.contributeTranslation.hint":"wiki 上的文件並沒有貢獻翻譯的連結。","app.contribute.activity.contributeTranslation.title":"翻譯文字","app.contribute.activity.donate.description":"捐款給 {{app}} 來支持整個專案","app.contribute.activity.donate.hint":"沒有找到記錄在原始碼或是已驗證的連結。","app.contribute.activity.donate.title":"捐款","app.contribute.activity.editInformation.description":"編輯來源 wiki 上的 {{app}} 詳情","app.contribute.activity.editInformation.osmWiki":"開放街圖 Wiki","app.contribute.activity.editInformation.title":"編輯/更新資訊","app.contribute.activity.editInformation.wikidata":"維基數據","app.contribute.activity.getIt.description":"在你的裝置上使用 {{app}}.的最好方法。","app.contribute.activity.getIt.title":"取得 app","app.contribute.activity.rateAndReview.appleAppStore":"在蘋果市集評分","app.contribute.activity.rateAndReview.asin":"在亞馬遜應用程式評分","app.contribute.activity.rateAndReview.codeberg":"在 Codeberg 打心號","app.contribute.activity.rateAndReview.description":"在蘋果市集評分與/或是評論 {{app}}","app.contribute.activity.rateAndReview.github":"在 GitHub 上給星星","app.contribute.activity.rateAndReview.gitlab":"在 GitLab 給星星","app.contribute.activity.rateAndReview.googlePlay":"在 Google 市集評分","app.contribute.activity.rateAndReview.hint":"沒有在 wiki 上記錄 AppStore 的評論或是程式碥庫。","app.contribute.activity.rateAndReview.huaweiAppGallery":"在華為應用程式市場評分","app.contribute.activity.rateAndReview.title":"評分與評論","app.contribute.activity.reportBugs.description":"回報臭蟲，討論點子，以及建議 {{app}} 的新功能","app.contribute.activity.reportBugs.hint":"在來源沒有記錄議題追蹤器。","app.contribute.activity.reportBugs.title":"回報臭蟲","app.contribute.activity.share.bluesky":"在 Bluesky 分享","app.contribute.activity.share.copied":"已複製！","app.contribute.activity.share.copy":"複製到剪貼簿","app.contribute.activity.share.description":"在您的社群網絡分享 {{app}}","app.contribute.activity.share.fediverse":"在聯邦宇宙分享","app.contribute.activity.share.mastodon":"在乳齒象發嘟","app.contribute.activity.share.more":"更多選項","app.contribute.activity.share.reddit":"在. Reddit 上分享","app.contribute.activity.share.telegram":"透過 Telegram 分享","app.contribute.activity.share.textToShare":"您有聽過 {{name}} app 嗎？{{-description}}\\n我們認為開放街圖相當讚！請檢視 OSM Apps 目錄的 app：{{-link}}","app.contribute.activity.share.title":"歡迎分享","app.contribute.app.editInformation.wikiOsm.create":"為 {{app}} 撰寫建立頁面","app.contribute.app.editInformation.wikiOsm.edit":"編輯 \\"{{name}}\\" 頁面","app.contribute.app.editInformation.wikidata.create":"新建項目","app.contribute.app.editInformation.wikidata.edit":"編輯項目","app.contribute.app.editInformation.wikidata.search":"開始搜尋來檢查 {{app}} 是否存在","app.contribute.app.spendTime":"支持 {{app}}","app.contribute.appDevelopment":"App 開發","app.contribute.community":"社群","app.contribute.hint":"為什麼無法貢獻？","app.contribute.osm.spendMoney":"捐款給開放街圖","app.contribute.osm.spendTime":"貢獻給開放街圖","app.contribute.toCommunity":"到社群","app.contribute.toCommunity.welcome":"歡迎新使用者","app.contribute.toData":"到OSM資料","app.contribute.toData.edit":"編輯地圖資料","app.contribute.toData.qa":"進行品質管控","app.contribute.toData.review":"審核編輯","app.contribute.toData.tracks":"記錄與分享軌跡","app.contribute.toSoftware":"到軟體","app.contribute.toSoftware.develop":"開發程式碼","app.contribute.toSoftware.discuss":"討論與分享想法","app.contribute.toSoftware.document":"改進說明文件","app.contribute.toSoftware.test":"測試與提供回饋意見","app.contribute.toSoftware.translate":"幫忙翻譯","app.coverage":"覆蓋範圍","app.download.android":"Android 使用","app.download.button":"取得 app","app.download.downloadSlide.description":"選擇貢獻方式","app.download.forYourDevice":"您的裝置","app.download.fromCodeRepository":"檢視程式碼庫來得到更多 {{app}} 相關資訊，以及不同 <platforms/> 版本的安裝指南。您也許需要技術知識來從原始碼安裝 app。","app.download.ios":"iPhone 與 iPad 使用","app.download.libreSoftwareNeedsSupport":"{{app}} 是自由與開放原始碼軟體，一切由貢獻者建造與維護。\\n維護專業是需要投入時間與資訊。\\n\\n如果您覺得您使用 {{app}} 有受到幫助，您有不同的方式來支援。","app.download.libreSoftwareNeedsSupport.title":"支持 {{app}}","app.download.macos":"MacOS 使用","app.download.osmNeedsSupport":"{{app}} 使用來自開放街圖的地圖資料，而開放街圖的內容由全球社群的貢獻來創建與維護。\\n全部的資料能夠自由使用，畫地圖、寫程式，以及架設網站，都要持續投入，而且都要投入成本讓整個計畫都能是最新狀態。\\n\\n如果您覺得地圖資料實用的話，您也許能夠支援開放街圖。","app.download.osmNeedsSupport.title":"支援開放街圖","app.download.skipButton":"繼續下載/檢視","app.download.visitWebApp":"檢視 {{app}} 官方網站來得到更多資訊，而且還有 <strong>網頁 App</strong>。","app.download.visitWebsite":"檢視 {{app}} 官方網站來得到更多資訊，以及不同 <platforms/> 版本的安裝指南。","app.download.windows":"Windows 使用","app.getInvolved":"參與其中","app.helpTranslate":"幫忙改進翻譯","app.helpTranslate.hint.label":"為什麼要協助翻譯？","app.helpTranslate.hint.text":"即便是再小的貢獻都能夠讓 app 被更多人瞭解，以及讓所有人都知道。\\n大部分情形下，我們不用太多技術細節都能夠完成。","app.helpTranslateTo":"請協助改善台灣華語的翻譯","app.imageAlt":"影像來自{{name}}","app.inUserLanguage":"{{language}}以及其他更多{{numberOfLanguages}}種語言","app.install.appleStore":"Apple App Store","app.install.asin":"亞馬遜應用商店","app.install.fDroid":"F-Droid","app.install.googlePlay":"Google Play","app.install.huaweiAppGallery":"華為應用市場","app.install.microsoftApp":"Microsoft Store","app.install.obtainium":"Obtainium","app.install.website":"造訪官方網站","app.keywords":"關鍵字","app.languages":"語言","app.lastRelease":"上次發佈","app.learnMore":"到 {{website}} 瞭解㹴多","app.license":"授權條款","app.logoAlt":"圖示來自 {{name}}","app.platforms":"平臺","app.price":"價格","app.programmingLanguages":"用什麼程式語言撰寫","app.screenshotAlt":"截圖來自 {{name}}","app.source":"來源","app.source.description":"資料的來源。","app.source.firstCrawled":"第一次爬取：{{added}}","app.source.lastChange":"最後更改：{{date}}","app.sourceCode":"原始碼庫","app.tag.attribute.foss":"自由或開放原始碼","app.tag.attribute.free":"免費","app.tag.feature.accessibility-blind":"盲人可及性","app.tag.feature.accessibility-wheelchair":"輪椅可及性","app.tag.feature.create-notes":"新增 OSM 註解","app.tag.feature.edit-map":"編輯 OSM 資料","app.tag.feature.location-search":"地點搜尋","app.tag.feature.navigation":"導航","app.tag.feature.offline-edit":"離線編輯 OSM 資料","app.tag.feature.offline-maps":"離線地圖","app.tag.feature.offline-routing":"離線情形計算路徑","app.tag.feature.record-track":"錄製 GPS 軌跡","app.tag.feature.routing":"導航規劃","app.tag.feature.routing-bike":"單車路徑規劃","app.tag.feature.routing-car":"汽車路徑規劃","app.tag.feature.routing-foot":"行人路徑規劃","app.tag.feature.routing-hike":"登山路徑規劃","app.tag.feature.routing-manual":"手動路徑規劃","app.tag.feature.routing-motorbike":"機車路徑規劃","app.tag.feature.routing-publicTransport":"大眾運輸路徑規劃","app.tag.feature.routing-wheelchair":"輪椅路徑規劃","app.tag.feature.upload-track":"貢獻軌跡到 OSM","app.tag.feature.voice-guidance":"語音導航","app.translationStatus":"翻譯進度","app.unmaintained":"（<icon/> 未維護）","app.unmaintained.wiki":"（{{icon}} 未維護）","app.website":"網站","category.3d":"在 3D 當中檢視世界","category.3d.description":"{{numberOfApps}} 款支援檢視 3D 地圖或是能夠編輯開放街圖當中的 3D 資料的 app。","category.all.description":"{{numberOfApps}} 款使用<o>開放街圖</o>的 app。","category.all.description.filtered":"{{totalNumberOfApps}}當中有{{numberOfApps}} 款使用<o>開放街圖</o>的 app。","category.calcRoute":"規劃路徑","category.calcRoute.description":"{{numberOfApps}} 款支援導航運算與行程規劃的 app。","category.changeset":"檢核編輯與社群管理","category.changeset.description":"監控 OSM 資料活動、追蹤活動 (例如主題標籤)、歡迎新手圖客的 {{numberOfApps}} 個 app。","category.contributePhoto":"上傳照片以供畫地圖","category.contributePhoto.description":"{{numberOfApps}} 款為了畫地圖與其他目的收集與貢獻街景影像的 app。","category.convert":"轉換與渲染","category.convert.description":"{{numberOfApps}} 項資源能夠轉換與渲染開放街圖相關資料。","category.country":"{{country}} 的 app","category.country.description":"{{numberOfApps}} 款為了{{country}}設計的 app。","category.cycling":"單車","category.cycling.description":"{{numberOfApps}} 款騎單車的 app。","category.diversity":"整個地球，許多種地圖。","category.diversity.description":"{{numberOfApps}} 款呈現不同生活方式的主題地圖。","category.edit":"貢獻","category.edit.description":"顯示支援新增或編輯開放街圖資料的 {{numberOfApps}} 個 app。","category.focus":"進行中專案","category.focus.description":"每天顯示進行中的十件專案。也許這些專案規模仍然小，而且還不為人知，請幫助他們發展以及協助宣傳。","category.food":"尋找食物","category.food.description":"{{numberOfApps}} 款尋找餐廳以及其他提供美味食物的地方的 app。","category.foss":"自由與開放原始碼","category.foss.description":"{{numberOfApps}} 款授與您權利能夠使用、分享、變動以及散佈的 app 或是函式庫。","category.hiking":"登山","category.hiking.description":"{{numberOfApps}} 款規劃登山健行行程的 app。","category.indoor":"室內畫地圖","category.indoor.description":"{{numberOfApps}} 款能夠顯示與/或編輯室內資料的 app。","category.isochrone":"等時線地圖","category.isochrone.description":"{{numberOfApps}} 款支援計算可及性地圖，例如行人與單車騎士的 app。","category.latestUpdates":"最新更新","category.latestUpdates.description":"顯示按上次發佈日期排序的 {{numberOfApps}} 個 app。","category.library":"軟體包與函式庫","category.library.description":"{{numberOfApps}} 項資源能夠處理開放街圖相關資料。","category.mobile":"離線使用","category.mobile.description":"顯示為行動裝置開發或支援離線使用的 {{numberOfApps}} 個 app。","category.navigation":"導航檢視","category.navigation.description":"顯示支援導航的 {{numberOfApps}} 個 app。","category.newAdditions":"新增加","category.newAdditions.description":"最新加入 OSM Apps 目錄的服務或軟體。","category.print":"列印您的自訂地圖","category.print.description":"{{numberOfApps}} 款能夠創建能夠輸出印刷的地圖的工具。","category.publicTransport":"透過大眾運輸旅行","category.publicTransport.description":"{{numberOfApps}} 款能夠讓透過大眾運輸旅行更簡單的 app。","category.qa":"開放街圖品質監控","category.qa.description":"檢核 OSM 資料來找出錯誤、不一致或是問題編輯的 {{numberOfApps}} 個 app。","category.resolveNotes":"解決地圖註記","category.resolveNotes.description":"{{numberOfApps}} 款能夠檢核與解決使用者回報的地圖註解，幫助 OSM 資料保持正確與即時的工具。","category.showAll":"顯示全部","category.tourism":"旅行與觀光","category.tourism.description":"{{numberOfApps}} 款的能夠探索夜間城市風光或是夜間活動的 app。","category.trackRec":"軌跡與分享行程","category.trackRec.description":"記錄 GPS 軌跡、移動資料，或是為了之後畫地圖做田野筆記的 {{numberOfApps}} 款 app。","category.trend":"熱門 app","category.trend.description":"過去七天最多檢視的 app。","category.universalMapApps":"通用地圖 app","category.universalMapApps.description":"{{numberOfApps}} 款發現有趣地點，規劃旅行或是改進地圖的地圖 app。","category.wheelchair":"以輪椅或是嬰兒車來行動","category.wheelchair.description":"{{numberOfApps}} 款找尋無障礙地點以及規劃輪椅友善路徑的 app。請注意適合輪椅通行的地點通常也適合推嬰兒車。","category.winterSport":"冬季運動","category.winterSport.description":"{{numberOfApps}} 款適合滑雪以及其他冬季運動的 app。","close":"關閉","compare":"比較","compare.group.header.accessibility":"無障礙","compare.group.header.editing":"編輯","compare.group.header.general":"一般","compare.group.header.map":"地圖顯示","compare.group.header.monitoring":"監測","compare.group.header.navigating":"導航","compare.group.header.rendering":"渲染中","compare.group.header.routing":"路由","compare.group.header.tracking":"追蹤","compare.share":"在 wiki.openstreetmap.org 中分享","compare.unknown":"未知","filter":{"resetFilters":"移除預置篩選"},"filter.category.all":"全部","filter.category.latest":"最新","filter.coverage":"覆蓋範圍","filter.language":"語言","filter.moreFilters":"篩選","filter.platform":"平臺","filter.preset":"這篩選已經是你的預置：","filter.preview":"篩選已經設定：","filter.programmingLanguage":"以什麼程式語言撰寫","filter.search":"搜尋","filter.tag":"功能","filter.topic":"主題","filters.morePlatforms":"更多平台","footer.feedback":"給予回饋意見","footer.github":"GitHub","footer.helpTranslate":"協助翻譯，每一個小改進都有幫助，不需要帳號或是技術背景。","footer.helpTranslate.hint.label":"關於翻譯","footer.helpTranslate.hint.notTranslated":"這一類別的介面還沒有翻譯成這個語言，然後，有些 app 的描述也許已經翻譯了。","footer.helpTranslate.hint.text":"OSM Apps 類別介面與 app 描述是由社群翻譯完成。","footer.helpTranslate.hint.translated":"百分比顯示目錄的使用者介面的該語言翻譯狀況，然後上述指標並未包括 app 描述。","footer.languageMissingTranslation":"還沒有提供","footer.languagePlaceholder":"選擇語言","footer.languageSelectTranslationBadgeAlt":"翻譯狀況","footer.privacy":"隱私","introductionPanel.description":"在這邊您能找到 {{numberOfApps}} 款適合每一種情境的地圖 app：離線登山、單車路徑規劃、探索嬰孩友善空間、尋找最近的廁所…\\n探索開放街圖 - 共同編輯創建的全球地圖。","introductionPanel.description.whileLoading":"在這邊您能找到適合每一種情境的地圖 app：離線登山、單車路徑規劃、探索嬰孩友善空間、尋找最近的廁所…\\n探索開放街圖 - 共同編輯創建的全球地圖。","introductionPanel.title":"歡迎來到 OSM Apps 目錄","kao":"從 2027 年開始 Android 不再是免費的！許多這一類別的 app 都會遇到狀況，閱讀更多：<LearnMoreLink/>","list":"清單","list.more":"更多","list.moreInfos":"更多資訊","multilingual":"多種語言","nav.about":"關於","nav.back":"回去","nav.leaveTech":"離開技術檢視","nav.search":"搜尋","nav.tech":"為了 OSM 愛好者","noResults":"沒有結果","notFound":"沒找到你想找的嗎？","notFound.desc":"使用以下服務可以不用任何程式語言知識，就能創建自己的主題地圖。也許有人已經創建你想建的主題地圖，或是你可以自行建立你心目中的主題地圖。","pageNotFound.description":"我們無法找到這一頁，也許路徑改了，或是您要找的 app 不再是這類別了。","pageNotFound.discoverApps":"探索 app","pageNotFound.feedbackButton":"或是回報問題","pageNotFound.search":"尋找 app","pageNotFound.title":"不幸得是，你沒辦法再這邊繼續了。","relatedApps":"{{numberOfApps}} 個相關應用程式","score.actionsRequired":"更高分數所需行動","score.criteria.accessibilitySupported":"支援無障礙 (例如螢幕閱讀器相容或是輢椅使用者導航)","score.criteria.addingAndEditingPossible":"如果可能，新增與編輯興趣點、路徑等","score.criteria.communityChannelExists":"有為社群存在的溝通頻道 (例如論壇、乳齒象)","score.criteria.copyleftLicense":"授權條款為著佐權 (例如 GPL、ODbL、MPL、CC)","score.criteria.displaysMaps":"顯示地圖或是 OSM 資料的 app","score.criteria.documentationLink":"有連結到說明文件","score.criteria.documentedMultiplePlatforms":"在多個平台有說明文件的 app (例如 OSM-Wiki、taginfo、維基數據)","score.criteria.freeOfCharge":"app 為免費的","score.criteria.issueTracker":"有議題追蹤","score.criteria.lastUpdateThreeMonths":"最新更新日期是三個月內","score.criteria.lastUpdateYear":"最新更新日期是最近一年","score.criteria.multipleLanguages":"支援多語言的 app (至少三種語言)","score.criteria.multiplePlatforms":"支搜多個平台 (例如網頁、Android、iOS) 的 app","score.criteria.openSource":"開放原始碼的 app","score.criteria.openSourceChannel":"基於開放原始碼平台的頻道 (例如 Matrix)","score.criteria.openSourceStores":"在開放原始碼的市集 (例如 F-Droid) 的 app","score.criteria.sourceCodeReference":"原始碼的參考資訊已經被記錄了","score.criteria.supportsContributions":"支援貢獻 (編輯、分析等) 開放街圖的 app","score.criteria.tenLanguages":"支援至少 10 種語言的 app","score.criteria.translationContributions":"有可能貢獻翻譯","score.criteria.worldwideData":"涵蓋全球地圖資料的 app","score.fulfilled":"完成","score.isSomethingWrong":"還有什麼錯誤或是缺漏嗎？您可以協助改進說明文件，請到 app 的詳細資訊頁面然後點{{-editInformationTitle}}。","score.learnMore":"瞭解更多","score.result":"{{description}} ({{points}} 分數)","score.title":"開啟社群分數","score.total":"總計：{{total}}分數/十分","select.search.noResults":"沒有結果","select.search.placeholder":"搜尋","share.wiki":"已複製 {{group}} 表格為 wiki.openstreetmap.org 格式至剪貼簿。","techView.introductionPanel.description":"在這邊您能找到能夠處理開放街圖相關資料的進階工具以及函式庫。","techView.introductionPanel.title":"愛好者與科技人的 OSM Apps 目錄","techViewPanel.action":"切換為技術檢索！","techViewPanel.description":"在技術角度來看的開放街圖函式庫以及工具。","techViewPanel.title":"您是 OSM 愛好者或是技術愛好者嗎？","toggleTheme.dark":"夜晚","toggleTheme.light":"白天","toggleTheme.screenReader":"啟用主題","toggleTheme.system":"系統","wiki.generatedBy":"由 OSM Apps Catalog 產生","wiki.generatedByOsmAppsCatalog":"此表格由 [{{link}} OSM Apps Catalog] 於 {{date}} 產生。","wiki.none":"無"}');
 ;// CONCATENATED MODULE: ./src/app/ui/locales/wiki-software-template/en.json
-const wiki_software_template_en_namespaceObject = /*#__PURE__*/JSON.parse('{"lang":{"label":"Template language","description":"Language in which the template texts are displayed."},"name":{"label":"Name","description":"Official name, otherwise most common one"},"status":{"label":"Status","description":"Current status of the project."},"license":{"label":"License","description":"What free license or proprietary?"},"price":{"label":"Price","description":"Costs if proprietary. If price is empty, application is for free."},"web":{"label":"Web address"},"repo":{"label":"Source code","description":"URL to view or download the source code (for example, a Git, Subversion, or CVS repository)"},"logo":{"label":"Logo","description":"Software icon or logo"},"screenshot":{"label":"Screenshot"},"description":{"label":"Description","description":"Brief description. What distinguishes this from other tools? (Write your own description, don\'t just copy it from the website)"},"author":{"label":"Author","description":"Name of the author or a link to their OSM-wiki user page"},"platform":{"label":"Supported platforms","description":"List of platforms it runs on."},"genre":{"label":"Genre","description":"Main category for this tool."},"languages":{"label":"Languages","description":"Supported languages (list of valid language codes separated by semicolons) or number of languages supported"},"languagesurl":{"label":"Languages URL","description":"Link to the actual full list of languages supported, described on another page (e.g. a portal page for the software, or a repository)."},"coverage":{"label":"Coverage","description":"Coverage or target region of the app. Formatting: \\"Continent, Country, Region, ...\\". Use \\"Worldwide\\" or leave it empty for global use."},"code":{"label":"Code","description":"List of programming languages used."},"framework":{"label":"Framework","description":"List of frameworks used."},"version":{"label":"Version","description":"Latest version"},"date":{"label":"Release date","description":"Latest release date"},"asin":{"label":"Amazon Identification","description":"Amazon Standard Identification Number for the Amazon Appstore for Android"},"bbWorldID":{"label":"BlackBerry ID","description":"BlackBerry World application ID"},"fDroidID":{"label":"F-Droid ID","description":"F-Droid application ID"},"firefoxMarketplaceID":{"label":"Firefox Marketplace ID","description":"Mozilla Firefox Marketplace application ID"},"googlePlayID":{"label":"Google Play ID","description":"Google Play Store application ID"},"huaweiAppGalleryID":{"label":"Huawei AppGallery ID","description":"Huawei AppGallery application ID"},"appleStoreID":{"label":"AppStore ID","description":"iTunes App Store application ID"},"macAppStoreID":{"label":"Mac AppStore ID","description":"Mac App Store application ID"},"microsoftAppID":{"label":"Microsoft ID","description":"Microsoft Store Windows application UUID"},"obtainiumLink":{"label":"Obtainium Updater Link","description":"Link to Obtainium updater information"},"map":{"label":"Display map","description":"[Map display] Can it show a map?"},"mapData":{"label":"Map data","description":"[Map display] Maps drawn using pre-calculated/rasterized images (raster) or \\"on the fly\\" (vector)?"},"datasource":{"label":"Source","description":"[Map display] Can you store all map data offline? Download a separate file?"},"rotateMap":{"label":"Rotate map","description":"[Map display] Does it turn the map in driving/walking direction?"},"3D":{"label":"3D view","description":"[Map display] Is there some 3D or 2.5D view?"},"showWebsite":{"label":"Shows website","description":"[POI Information] Shows link to the website from POI"},"showPhoneNumber":{"label":"Shows phone number","description":"[POI Information] Shows phone number from POI"},"showOpeningHours":{"label":"Shows operation hours","description":"[POI Information] Shows hours of operation from POI"},"routing":{"label":"Routing","description":"[Routing] Can you calculate or otherwise plan a route?"},"createRouteManually":{"label":"Create route manually","description":"[Routing]"},"calculateRoute":{"label":"Calculate route","description":"[Routing] Can it calculate a route using routing?"},"createRouteViaWaypoints":{"label":"Create route via Waypoints","description":"[Routing] Able to calculate route via Waypoints"},"profiles":{"label":"Routing profiles","description":"[Routing] What profiles supported if it makes routing?"},"turnRestrictions":{"label":"Turn restrictions","description":"[Routing] Can it deal with turn restrictions?"},"calculateRouteOffline":{"label":"Calculate route without Internet (Offline routing)","description":"[Routing] Does it need internet to calculate a route?"},"routingProviders":{"label":"Routing providers","description":"[Routing] What routing service(s) does it use?"},"avoidTraffic":{"label":"Avoid traffic","description":"[Routing] Does app optimize route to avoid traffic jams?"},"trafficProvider":{"label":"Traffic Provider","description":"[Routing] Traffic data source provider."},"navigating":{"label":"Navigate","description":"[Navigation] Can you navigate in a compass like way?"},"findLocation":{"label":"Find location","description":"[Navigation] Can it search for a street/place?"},"findNearbyPOI":{"label":"Find nearby POIs","description":"[Navigation] Can it discover/display Points of interests?"},"navToPoint":{"label":"Navigate to point","description":"[Navigation] Can it guide you to a point somewhere?"},"voice":{"label":"Navigation with voice / Voice guidance","description":"[Navigation] Can it give you commands with a computer voice?"},"keepOnRoad":{"label":"Keep on road","description":"[Navigation] Can it assist you to keep your vehicle on the calculated route?"},"turnLanes":{"label":"Lane guidance","description":"[Navigation] Does it support lane guidance?"},"withoutGPS":{"label":"Works without GPS","description":"[Navigation] Does it work even without a GPS?"},"predefinedRoute":{"label":"Navigate along predefined route","description":"[Navigation] Can it follow other GPS tracks?"},"tracking":{"label":"Make track","description":"[Track logging] Can it record a GPS track?"},"customInterval":{"label":"Customizable log interval","description":"[Track logging] Can you tune the interval manually?"},"trackFormats":{"label":"Track formats","description":"[Track logging] What formats for storage can you save your GPS track?"},"geotagging":{"label":"Geotagging","description":"[Track logging] Are further mapping techniques supported"},"fastWayPointAdding":{"label":"Fast POI buttons","description":"[Track logging] Easy to add a new Waypoint?"},"uploadGPX":{"label":"Upload GPX to OSM","description":"[Track logging] Can it send tracks directly to OSM?"},"monitoring":{"label":"Monitoring","description":"[Track monitoring] Can you monitor GPS datas?"},"showTrack":{"label":"Show current track","description":"[Track monitoring] Show your current track?"},"showExistingTrack":{"label":"Open existing track","description":"[Track monitoring] Can it load existing tracks so you can follow them?"},"showAltitudeDiagram":{"label":"Altitude diagram","description":"[Track monitoring]"},"showDOP":{"label":"Show POD value","description":"[Track monitoring] Shows signal quality?"},"showSatellites":{"label":"Satellite view","description":"[Track monitoring] Displays satellites?"},"showNMEAlive":{"label":"Show live NMEA data","description":"[Track monitoring] Can you see the raw GPS stream?"},"showSpeed":{"label":"Show speed","description":"[Track monitoring]"},"sendPosition":{"label":"Send current position","description":"[Track monitoring] Can it send position to others?"},"addPOI":{"label":"Add POIs","description":"[Editor] Can you add a node?"},"editPOI":{"label":"Edit / Delete POIs","description":"[Editor] Can you edit a node?"},"addWay":{"label":"Add way","description":"[Editor] Can you add a way?"},"editGeom":{"label":"Edit geometries","description":"[Editor] Can you edit nodes/ways?"},"editTags":{"label":"Edit arbitrary tags of existing OSM objects","description":"[Editor] Can you edit existing tags?"},"editRelations":{"label":"Edit relations","description":"[Editor] Can you edit relations?"},"viewNotes":{"label":"View notes","description":"[Editor] Can you view OSM Notes?"},"createNotes":{"label":"Create notes","description":"[Editor] Can you add OSM Notes?"},"editNotes":{"label":"Edit notes","description":"[Editor] Can you comment/close OSM Notes?"},"editSource":{"label":"Work offline","description":"[Editor] Can you work offline?"},"offsetDBsupport":{"label":"Support imagery offset DB","description":"[Editor] Does it support the imagery offset DB?"},"uploadOSMData":{"label":"Upload to OSM","description":"[Editor] Can you send changes to OSM directly?"},"rendererOutputFormats":{"label":"Renderer output formats","description":"[Renderer] Supported output formats."},"accessibility":{"label":"Accessibility support","description":"[Accessibility] Does it help disabled people in some kind?"},"textOnlyUI":{"label":"Complete non graphics text output","description":"[Accessibility] Text to braille compatible interface?"},"brailleUI":{"label":"Braille interface","description":"[Accessibility] A special braille interface?"},"explorerMode":{"label":"Exploration modus","description":"[Accessibility] Has a exploration modus (tell all objects approaching)?"},"publicTransportMode":{"label":"Public Transport mode","description":"[Accessibility] Supports routing with public transport?"},"dangerWarnings":{"label":"Danger Warnings","description":"[Accessibility]"},"screenReader":{"label":"Screenreader","description":"[Accessibility] List of supported screenreaders"},"screenReaderLang":{"label":"Screenreader languages","description":"[Accessibility] List of supported screenreaders languages"}}');
+const wiki_software_template_en_namespaceObject = /*#__PURE__*/JSON.parse('{"lang":{"label":"Template language","description":"Language in which the template texts are displayed."},"name":{"label":"Name","description":"Official name, otherwise most common one"},"status":{"label":"Status","description":"Current status of the project."},"license":{"label":"License","description":"What free license or proprietary?"},"price":{"label":"Price","description":"Costs or pricing model."},"web":{"label":"Web address"},"repo":{"label":"Source code","description":"URL to view or download the source code (for example, a Git, Subversion, or CVS repository)"},"logo":{"label":"Logo","description":"Software icon or logo"},"screenshot":{"label":"Screenshot"},"description":{"label":"Description","description":"Brief description. What distinguishes this from other tools? (Write your own description, don\'t just copy it from the website)"},"author":{"label":"Author","description":"Name of the author or a link to their OSM-wiki user page"},"platform":{"label":"Supported platforms","description":"List of platforms it runs on."},"genre":{"label":"Genre","description":"Main category for this tool."},"languages":{"label":"Languages","description":"Supported languages (list of valid language codes separated by semicolons) or number of languages supported"},"languagesurl":{"label":"Languages URL","description":"Link to the actual full list of languages supported, described on another page (e.g. a portal page for the software, or a repository)."},"coverage":{"label":"Coverage","description":"Coverage or target region of the app. Formatting: \\"Continent, Country, Region, ...\\". Use \\"Worldwide\\" for global use."},"code":{"label":"Code","description":"List of programming languages used."},"framework":{"label":"Framework","description":"List of frameworks used."},"version":{"label":"Version","description":"Latest version"},"date":{"label":"Release date","description":"Latest release date"},"asin":{"label":"Amazon Identification","description":"Amazon Standard Identification Number for the Amazon Appstore for Android"},"bbWorldID":{"label":"BlackBerry ID","description":"BlackBerry World application ID"},"fDroidID":{"label":"F-Droid ID","description":"F-Droid application ID"},"firefoxMarketplaceID":{"label":"Firefox Marketplace ID","description":"Mozilla Firefox Marketplace application ID"},"googlePlayID":{"label":"Google Play ID","description":"Google Play Store application ID"},"huaweiAppGalleryID":{"label":"Huawei AppGallery ID","description":"Huawei AppGallery application ID"},"appleStoreID":{"label":"AppStore ID","description":"iTunes App Store application ID"},"macAppStoreID":{"label":"Mac AppStore ID","description":"Mac App Store application ID"},"microsoftAppID":{"label":"Microsoft ID","description":"Microsoft Store Windows application UUID"},"obtainiumLink":{"label":"Obtainium Updater Link","description":"Link to Obtainium updater information"},"map":{"label":"Display map","description":"[Map display] Can it show a map?"},"mapData":{"label":"Map data","description":"[Map display] Maps drawn using pre-calculated/rasterized images (raster) or \\"on the fly\\" (vector)?"},"datasource":{"label":"Source","description":"[Map display] Can you store all map data offline? Download a separate file?"},"rotateMap":{"label":"Rotate map","description":"[Map display] Does it turn the map in driving/walking direction?"},"3D":{"label":"3D view","description":"[Map display] Is there some 3D or 2.5D view?"},"showWebsite":{"label":"Shows website","description":"[POI Information] Shows link to the website from POI"},"showPhoneNumber":{"label":"Shows phone number","description":"[POI Information] Shows phone number from POI"},"showOpeningHours":{"label":"Shows operation hours","description":"[POI Information] Shows hours of operation from POI"},"routing":{"label":"Routing","description":"[Routing] Can you calculate or otherwise plan a route?"},"createRouteManually":{"label":"Create route manually","description":"[Routing]"},"calculateRoute":{"label":"Calculate route","description":"[Routing] Can it calculate a route using routing?"},"createRouteViaWaypoints":{"label":"Create route via Waypoints","description":"[Routing] Able to calculate route via Waypoints"},"profiles":{"label":"Routing profiles","description":"[Routing] What profiles supported if it makes routing?"},"turnRestrictions":{"label":"Turn restrictions","description":"[Routing] Can it deal with turn restrictions?"},"calculateRouteOffline":{"label":"Calculate route without Internet (Offline routing)","description":"[Routing] Does it need internet to calculate a route?"},"routingProviders":{"label":"Routing providers","description":"[Routing] What routing service(s) does it use?"},"avoidTraffic":{"label":"Avoid traffic","description":"[Routing] Does app optimize route to avoid traffic jams?"},"trafficProvider":{"label":"Traffic Provider","description":"[Routing] Traffic data source provider."},"navigating":{"label":"Navigate","description":"[Navigation] Can you navigate in a compass like way?"},"findLocation":{"label":"Find location","description":"[Navigation] Can it search for a street/place?"},"findNearbyPOI":{"label":"Find nearby POIs","description":"[Navigation] Can it discover/display Points of interests?"},"navToPoint":{"label":"Navigate to point","description":"[Navigation] Can it guide you to a point somewhere?"},"voice":{"label":"Navigation with voice / Voice guidance","description":"[Navigation] Can it give you commands with a computer voice?"},"keepOnRoad":{"label":"Keep on road","description":"[Navigation] Can it assist you to keep your vehicle on the calculated route?"},"turnLanes":{"label":"Lane guidance","description":"[Navigation] Does it support lane guidance?"},"withoutGPS":{"label":"Works without GPS","description":"[Navigation] Does it work even without a GPS?"},"predefinedRoute":{"label":"Navigate along predefined route","description":"[Navigation] Can it follow other GPS tracks?"},"tracking":{"label":"Make track","description":"[Track logging] Can it record a GPS track?"},"customInterval":{"label":"Customizable log interval","description":"[Track logging] Can you tune the interval manually?"},"trackFormats":{"label":"Track formats","description":"[Track logging] What formats for storage can you save your GPS track?"},"geotagging":{"label":"Geotagging","description":"[Track logging] Are further mapping techniques supported"},"fastWayPointAdding":{"label":"Fast POI buttons","description":"[Track logging] Easy to add a new Waypoint?"},"uploadGPX":{"label":"Upload GPX to OSM","description":"[Track logging] Can it send tracks directly to OSM?"},"monitoring":{"label":"Monitoring","description":"[Track monitoring] Can you monitor GPS datas?"},"showTrack":{"label":"Show current track","description":"[Track monitoring] Show your current track?"},"showExistingTrack":{"label":"Open existing track","description":"[Track monitoring] Can it load existing tracks so you can follow them?"},"showAltitudeDiagram":{"label":"Altitude diagram","description":"[Track monitoring]"},"showDOP":{"label":"Show POD value","description":"[Track monitoring] Shows signal quality?"},"showSatellites":{"label":"Satellite view","description":"[Track monitoring] Displays satellites?"},"showNMEAlive":{"label":"Show live NMEA data","description":"[Track monitoring] Can you see the raw GPS stream?"},"showSpeed":{"label":"Show speed","description":"[Track monitoring]"},"sendPosition":{"label":"Send current position","description":"[Track monitoring] Can it send position to others?"},"addPOI":{"label":"Add POIs","description":"[Editor] Can you add a node?"},"editPOI":{"label":"Edit / Delete POIs","description":"[Editor] Can you edit a node?"},"addWay":{"label":"Add way","description":"[Editor] Can you add a way?"},"editGeom":{"label":"Edit geometries","description":"[Editor] Can you edit nodes/ways?"},"editTags":{"label":"Edit arbitrary tags of existing OSM objects","description":"[Editor] Can you edit existing tags?"},"editRelations":{"label":"Edit relations","description":"[Editor] Can you edit relations?"},"viewNotes":{"label":"View notes","description":"[Editor] Can you view OSM Notes?"},"createNotes":{"label":"Create notes","description":"[Editor] Can you add OSM Notes?"},"editNotes":{"label":"Edit notes","description":"[Editor] Can you comment/close OSM Notes?"},"editSource":{"label":"Work offline","description":"[Editor] Can you work offline?"},"offsetDBsupport":{"label":"Support imagery offset DB","description":"[Editor] Does it support the imagery offset DB?"},"uploadOSMData":{"label":"Upload to OSM","description":"[Editor] Can you send changes to OSM directly?"},"rendererOutputFormats":{"label":"Renderer output formats","description":"[Renderer] Supported output formats."},"accessibility":{"label":"Accessibility support","description":"[Accessibility] Does it help disabled people in some kind?"},"textOnlyUI":{"label":"Complete non graphics text output","description":"[Accessibility] Text to braille compatible interface?"},"brailleUI":{"label":"Braille interface","description":"[Accessibility] A special braille interface?"},"explorerMode":{"label":"Exploration modus","description":"[Accessibility] Has a exploration modus (tell all objects approaching)?"},"publicTransportMode":{"label":"Public Transport mode","description":"[Accessibility] Supports routing with public transport?"},"dangerWarnings":{"label":"Danger Warnings","description":"[Accessibility]"},"screenReader":{"label":"Screenreader","description":"[Accessibility] List of supported screenreaders"},"screenReaderLang":{"label":"Screenreader languages","description":"[Accessibility] List of supported screenreaders languages"},"taginfo":{"label":"TagInfo projectname","description":"Name of the project on taginfo.openstreetmap.org"}}');
 ;// CONCATENATED MODULE: ./src/app/ui/locales/wiki-software-template/ar.json
 const wiki_software_template_ar_namespaceObject = {};
 ;// CONCATENATED MODULE: ./src/app/ui/locales/wiki-software-template/bg.json
@@ -131059,7 +131595,7 @@ const wiki_software_template_sv_namespaceObject = /*#__PURE__*/JSON.parse('{"lan
 ;// CONCATENATED MODULE: ./src/app/ui/locales/wiki-software-template/ta.json
 const wiki_software_template_ta_namespaceObject = /*#__PURE__*/JSON.parse('{"lang":{"label":"வார்ப்புரு மொழி","description":"வார்ப்புரு நூல்கள் காட்டப்படும் மொழி."},"name":{"label":"பெயர்","description":"அதிகாரப்பூர்வ பெயர், இல்லையெனில் மிகவும் பொதுவானது"},"status":{"label":"நிலை","description":"திட்டத்தின் தற்போதைய நிலை."},"description":{"description":"சுருக்கமான விளக்கம். இதை மற்ற கருவிகளிலிருந்து வேறுபடுத்துவது எது? (உங்கள் சொந்த விளக்கத்தை எழுதுங்கள், வலைத்தளத்திலிருந்து நகலெடுக்க வேண்டாம்)","label":"விவரம்"},"author":{"label":"நூலாசிரியர்","description":"ஆசிரியரின் பெயர் அல்லது அவர்களின் OSM-wiki பயனர் பக்கத்திற்கான இணைப்பு"},"platform":{"label":"ஆதரிக்கப்பட்ட தளங்கள்","description":"அது இயங்கும் தளங்களின் பட்டியல்."},"genre":{"label":"வகை","description":"இந்த கருவிக்கான முக்கிய வகை."},"languagesurl":{"label":"மொழிகள் முகவரி","description":"மற்றொரு பக்கத்தில் விவரிக்கப்பட்டுள்ள, ஆதரிக்கப்படும் மொழிகளின் உண்மையான முழு பட்டியலுக்கான இணைப்பு (எ.கா. மென்பொருளுக்கான போர்ட்டல் பக்கம் அல்லது களஞ்சியம்)."},"languages":{"description":"ஆதரிக்கப்படும் மொழிகள் (அரைக்காற்புள்ளிகளால் பிரிக்கப்பட்ட செல்லுபடியாகும் மொழிக் குறியீடுகளின் பட்டியல்) அல்லது ஆதரிக்கப்படும் மொழிகளின் எண்ணிக்கை","label":"மொழிகள்"},"coverage":{"label":"பாதுகாப்பு","description":"பயன்பாட்டின் பாதுகாப்பு அல்லது இலக்கு பகுதி. வடிவமைப்பு: \\"கண்டம், நாடு, பகுதி, ...\\". \\"உலகளவில்\\" பயன்படுத்தவும் அல்லது உலகளாவிய பயன்பாட்டிற்காக காலியாக விடவும்."},"asin":{"label":"அமேசான் அடையாளம்","description":"ஆண்ட்ராய்டு க்கான அமேசான் ஆப்ச்டோரிற்கான அமேசான் தரநிலை அடையாள எண்"},"bbWorldID":{"label":"பிளாக்பெர்ரி ஐடி","description":"பிளாக்பெர்ரி உலக பயன்பாட்டு ஐடி"},"fDroidID":{"label":"எஃப்-டிராய்டு ஐடி","description":"எஃப்-டிராய்டு பயன்பாட்டு ஐடி"},"firefoxMarketplaceID":{"label":"பயர்பாக்ச் சந்தை ஐடி","description":"மொசில்லா பயர்பாக்ச் மார்க்கெட்ப்ளேச் பயன்பாட்டு ஐடி"},"googlePlayID":{"label":"கூகிள் பிளே ஐடி","description":"கூகிள் பிளே கடை பயன்பாட்டு ஐடி"},"huaweiAppGalleryID":{"label":"அவாய் AppGallery ஐடி","description":"HUAWEI AppGallery பயன்பாட்டு ஐடி"},"appleStoreID":{"label":"ஆப்ச்டோர் ஐடி","description":"ஐடியூன்ச் ஆப் கடை பயன்பாட்டு ஐடி"},"macAppStoreID":{"description":"மேக் ஆப் கடை பயன்பாட்டு ஐடி","label":"மேக் ஆப்ச்டோர் ஐடி"},"microsoftAppID":{"label":"நுண்மென் ஐடி","description":"நுண்மென் கடை சாளரங்கள் பயன்பாடு UUID"},"obtainiumLink":{"description":"புதுப்பிப்பு தகவல்களைப் பெறுவதற்கான இணைப்பு","label":"புதுப்பிப்பு இணைப்பைப் பெறுங்கள்"},"mapData":{"description":"[Map display] Maps drawn using pre-calculated/rasterized படங்கள் (raster) or \\"on the fly\\" (vector)?","label":"வரைபட தரவு"},"map":{"description":"[வரைபட காட்சி] இது ஒரு வரைபடத்தைக் காட்ட முடியுமா?","label":"வரைபடம் காட்சி"},"datasource":{"label":"மூலம்","description":"[வரைபட காட்சி] எல்லா வரைபடத் தரவையும் ஆஃப்லைனில் சேமிக்க முடியுமா? தனி கோப்பைப் பதிவிறக்கவா?"},"showPhoneNumber":{"description":"[POI தகவல்] POI இலிருந்து தொலைபேசி எண்ணைக் காட்டுகிறது","label":"தொலைபேசி எண்ணைக் காட்டுகிறது"},"profiles":{"description":"[வழிசெலுத்துதல்] வழிசெலுத்துதல் செய்தால் என்ன சுயவிவரங்கள் ஆதரிக்கின்றன?","label":"ரூட்டிங் சுயவிவரங்கள்"},"turnRestrictions":{"label":"கட்டுப்பாடுகளைத் திருப்புங்கள்","description":"[ரூட்டிங்] திருப்பக் கட்டுப்பாடுகளைச் சமாளிக்க முடியுமா?"},"calculateRouteOffline":{"label":"இணையம் இல்லாமல் பாதையை கணக்கிடுங்கள் (ஆஃப்லைன் ரூட்டிங்)","description":"[ரூட்டிங்] ஒரு வழியைக் கணக்கிட இணையம் தேவையா?"},"routingProviders":{"description":"[ரூட்டிங்] என்ன ரூட்டிங் சேவைகள்) இது பயன்படுத்துகிறது?","label":"ரூட்டிங் வழங்குநர்கள்"},"avoidTraffic":{"label":"போக்குவரத்தைத் தவிர்க்கவும்","description":"[ரூட்டிங்] போக்குவரத்து நெரிசல்களைத் தவிர்க்க பயன்பாடு பாதையை மேம்படுத்துகிறதா?"},"trafficProvider":{"label":"போக்குவரத்து வழங்குநர்","description":"[ரூட்டிங்] போக்குவரத்து தரவு மூல வழங்குநர்."},"navigating":{"label":"செல்லவும்","description":"[வழிசெலுத்தல்] நீங்கள் ஒரு திசைகாட்டி வழியில் செல்ல முடியுமா?"},"findLocation":{"label":"இருப்பிடத்தைக் கண்டறியவும்","description":"[வழிசெலுத்தல்] இது ஒரு தெரு/இடத்தைத் தேட முடியுமா?"},"findNearbyPOI":{"label":"அருகிலுள்ள POI களைக் கண்டுபிடி","description":"[வழிசெலுத்தல்] ஆர்வங்களின் புள்ளிகளைக் கண்டறிய/காண்பிக்க முடியுமா?"},"navToPoint":{"label":"புள்ளிக்கு செல்லவும்","description":"[வழிசெலுத்தல்] எங்காவது ஒரு கட்டத்திற்கு உங்களை வழிநடத்த முடியுமா?"},"voice":{"label":"குரல் வழிகாட்டுதலுடன் வழிசெலுத்தல்","description":"[வழிசெலுத்தல்] இது கணினி குரலுடன் கட்டளைகளை வழங்க முடியுமா?"},"keepOnRoad":{"description":"[வழிசெலுத்தல்] உங்கள் வாகனத்தை கணக்கிடப்பட்ட பாதையில் வைக்க இது உங்களுக்கு உதவ முடியுமா?","label":"சாலையில் வைத்திருங்கள்"},"turnLanes":{"label":"சந்து வழிகாட்டுதல்","description":"[வழிசெலுத்தல்] இது பாதை வழிகாட்டலை ஆதரிக்கிறதா?"},"withoutGPS":{"description":"[வழிசெலுத்தல்] சி.பி.எச் இல்லாமல் கூட இது வேலை செய்யுமா?","label":"சி.பி.எச் இல்லாமல் வேலை செய்கிறது"},"predefinedRoute":{"label":"முன் வரையறுக்கப்பட்ட பாதையில் செல்லவும்","description":"[வழிசெலுத்தல்] இது மற்ற சி.பி.எச் தடங்களைப் பின்பற்ற முடியுமா?"},"tracking":{"description":"[ட்ராக் லாக்கிங்] சி.பி.எச் பாதையை பதிவு செய்ய முடியுமா?","label":"கண்காணிக்கவும்"},"customInterval":{"label":"தனிப்பயனாக்கக்கூடிய பதிவு இடைவெளி","description":"[ட்ராக் லாக்கிங்] இடைவெளியை கைமுறையாக இசைக்க முடியுமா?"},"trackFormats":{"description":"[ட்ராக் லாக்கிங்] சேமிப்பகத்திற்கான எந்த வடிவங்கள் உங்கள் சி.பி.எச் பாதையை சேமிக்க முடியும்?","label":"டிராக் வடிவங்கள்"},"geotagging":{"label":"சியோடாகிங்","description":"[ட்ராக் லாக்கிங்] மேலும் மேப்பிங் நுட்பங்கள் ஆதரிக்கப்படுகின்றன"},"fastWayPointAdding":{"label":"வேகமான POI பொத்தான்கள்","description":"[ட்ராக் லாக்கிங்] புதிய வழிப்பாதையைச் சேர்க்க எளிதானதா?"},"uploadGPX":{"label":"GPX ஐ OSM இல் பதிவேற்றவும்","description":"[ட்ராக் லாக்கிங்] இது நேரடியாக OSM க்கு தடங்களை அனுப்ப முடியுமா?"},"monitoring":{"label":"கண்காணிப்பு","description":"[கண்காணிப்பு தடம்] சிபிஎச் தரவைக் கண்காணிக்க முடியுமா?"},"showTrack":{"label":"தற்போதைய பாதையைக் காட்டு","description":"[கண்காணிப்பு தடம்] உங்கள் தற்போதைய பாதையைக் காட்டவா?"},"showExistingTrack":{"label":"தற்போதுள்ள பாதையைத் திறக்கவும்","description":"[கண்காணிப்பு தடம்] ஏற்கனவே இருக்கும் தடங்களை ஏற்ற முடியுமா, எனவே அவற்றை நீங்கள் பின்பற்றலாமா?"},"showAltitudeDiagram":{"label":"உயர வரைபடம்","description":"[கண்காணிப்பு தடம்]"},"showDOP":{"description":"[கண்காணிப்பு தடம்] சமிக்ஞை தரத்தைக் காட்டுகிறது?","label":"நெற்று மதிப்பைக் காட்டு"},"showSatellites":{"label":"செயற்கைக்கோள் பார்வை","description":"[கண்காணிப்பு தடம்] செயற்கைக்கோள்களைக் காட்டுகிறது?"},"showNMEAlive":{"label":"நேரடி NMEA தரவைக் காட்டு","description":"[கண்காணிப்பு தடம்] மூல சி.பி.எச் ச்ட்ரீமை பார்க்க முடியுமா?"},"showSpeed":{"description":"[கண்காணிப்பு தடம்]","label":"வேகத்தைக் காட்டு"},"sendPosition":{"label":"தற்போதைய நிலையை அனுப்பவும்","description":"[கண்காணிப்பு தடம்] இது மற்றவர்களுக்கு நிலையை அனுப்ப முடியுமா?"},"addPOI":{"label":"ஏனெனில் சேர்க்கவும்","description":"[ஆசிரியர்] நீங்கள் ஒரு முனையைச் சேர்க்க முடியுமா?"},"editPOI":{"description":"[ஆசிரியர்] நீங்கள் ஒரு முனையைத் திருத்த முடியுமா?","label":"ஏனெனில் திருத்து / நீக்கு"},"addWay":{"label":"வழி சேர்க்கவும்","description":"[ஆசிரியர்] நீங்கள் ஒரு வழியைச் சேர்க்க முடியுமா?"},"editGeom":{"label":"வடிவவியலைத் திருத்தவும்","description":"[ஆசிரியர்] நீங்கள் முனைகள்/வழிகளைத் திருத்த முடியுமா?"},"editTags":{"label":"இருக்கும் OSM பொருள்களின் தன்னிச்சையான குறிச்சொற்களைத் திருத்தவும்","description":"[ஆசிரியர்] ஏற்கனவே உள்ள குறிச்சொற்களைத் திருத்த முடியுமா?"},"editRelations":{"description":"[ஆசிரியர்] நீங்கள் உறவுகளைத் திருத்த முடியுமா?","label":"உறவுகளைத் திருத்து"},"viewNotes":{"label":"குறிப்புகளைக் காண்க","description":"[ஆசிரியர்] நீங்கள் OSM குறிப்புகளைக் காண முடியுமா?"},"createNotes":{"label":"குறிப்புகளை உருவாக்கவும்","description":"[ஆசிரியர்] நீங்கள் OSM குறிப்புகளைச் சேர்க்க முடியுமா?"},"editNotes":{"label":"குறிப்புகளைத் திருத்து","description":"[ஆசிரியர்] OSM குறிப்புகளை நீங்கள் கருத்து தெரிவிக்க/மூட முடியுமா?"},"editSource":{"label":"ஆஃப்லைனில் வேலை செய்யுங்கள்","description":"[ஆசிரியர்] நீங்கள் ஆஃப்லைனில் வேலை செய்ய முடியுமா?"},"offsetDBsupport":{"label":"உதவி படங்கள் ஆஃப்செட் டிபி","description":"[ஆசிரியர்] இது கற்பனை ஆஃப்செட் டி.பி ஆதரிக்கிறதா?"},"rendererOutputFormats":{"label":"ரெண்டரர் வெளியீட்டு வடிவங்கள்","description":"[ரெண்டரர்] ஆதரிக்கப்பட்ட வெளியீட்டு வடிவங்கள்."},"accessibility":{"label":"அணுகல் உதவி","description":"[அணுகல்] இது ஊனமுற்றோருக்கு ஒருவிதமாக உதவுகிறதா?"},"brailleUI":{"label":"பிரெய்ல் இடைமுகம்","description":"[அணுகல்] ஒரு சிறப்பு பிரெய்ல் இடைமுகம்?"},"publicTransportMode":{"label":"பொது போக்குவரத்து முறை","description":"[அணுகல்] பொது போக்குவரத்துடன் ரூட்டிங் செய்வதை ஆதரிக்கிறதா?"},"dangerWarnings":{"label":"இடர் எச்சரிக்கைகள்","description":"[அணுகல்]"},"screenReader":{"label":"திரை ரீடர்","description":"[அணுகல்] ஆதரிக்கப்பட்ட திரைக்கதை வாசிப்பாளர்களின் பட்டியல்"},"screenReaderLang":{"label":"திரை ரீடர் மொழிகள்","description":"[அணுகல்] ஆதரிக்கப்பட்ட திரைக்கதை வாசகர்களின் பட்டியல்"},"license":{"label":"உரிமம்","description":"என்ன இலவச உரிமம் அல்லது தனியுரிம?"},"price":{"label":"விலை","description":"உரிமையாளரின் செலவு. விலை காலியாக இருந்தால், விண்ணப்பம் இலவசமாக இருக்கும்."},"web":{"label":"வலை முகவரி"},"repo":{"label":"மூலக் குறியீடு","description":"மூலக் குறியீட்டைக் காண அல்லது பதிவிறக்க முகவரி (எடுத்துக்காட்டாக, ஒரு அறிவிலி, அடிபணிதல் அல்லது சி.வி.எச் களஞ்சியத்தை)"},"logo":{"label":"சின்னம்","description":"மென்பொருள் சின்னம் அல்லது லோகோ"},"screenshot":{"label":"திரைக்காட்சி"},"code":{"label":"குறியீடு","description":"பயன்படுத்தப்படும் நிரலாக்க மொழிகளின் பட்டியல்."},"framework":{"label":"கட்டமைப்பு","description":"பயன்படுத்தப்படும் கட்டமைப்புகளின் பட்டியல்."},"version":{"label":"பதிப்பு","description":"அண்மைக் கால பதிப்பு"},"date":{"label":"வெளியீட்டு தேதி","description":"அண்மைக் கால வெளியீட்டு தேதி"},"rotateMap":{"label":"வரைபடத்தை சுழற்றுங்கள்","description":"[வரைபட காட்சி] இது ஓட்டுநர்/நடைபயிற்சி திசையில் வரைபடத்தைத் திருப்புமா?"},"3D":{"label":"3 டி பார்வை","description":"[வரைபட காட்சி] சில 3D அல்லது 2.5D பார்வை உள்ளதா?"},"showWebsite":{"label":"வலைத்தளத்தைக் காட்டுகிறது","description":"[POI தகவல்] POI இலிருந்து வலைத்தளத்திற்கான இணைப்பைக் காட்டுகிறது"},"showOpeningHours":{"label":"செயல்பாட்டு நேரங்களைக் காட்டுகிறது","description":"[POI தகவல்] POI இலிருந்து செயல்படும் மணிநேரங்களைக் காட்டுகிறது"},"routing":{"description":"[ரூட்டிங்] நீங்கள் ஒரு வழியைக் கணக்கிட அல்லது திட்டமிட முடியுமா?","label":"ரூட்டிங்"},"createRouteManually":{"label":"வழியை கைமுறையாக உருவாக்கவும்","description":"[ரூட்டிங்]"},"calculateRoute":{"label":"வழியைக் கணக்கிடுங்கள்","description":"[வழிசெலுத்துதல்] வழிசெலுத்துதல் பயன்படுத்தி ஒரு வழியைக் கணக்கிட முடியுமா?"},"createRouteViaWaypoints":{"label":"வழிப்பாதைகள் வழியாக வழியை உருவாக்கவும்","description":"[ரூட்டிங்] வழிப்பாதைகள் வழியாக வழியைக் கணக்கிட முடியும்"},"uploadOSMData":{"label":"OSM இல் பதிவேற்றவும்","description":"[ஆசிரியர்] நீங்கள் நேரடியாக OSM க்கு மாற்றங்களை அனுப்ப முடியுமா?"},"textOnlyUI":{"label":"கிராபிக்ச் அல்லாத உரை வெளியீடு முழுமையானது","description":"[அணுகல்] பிரெய்ல் இணக்கமான இடைமுகத்திற்கு உரை?"},"explorerMode":{"label":"ஆய்வு முறை","description":"[அணுகல்] ஒரு ஆய்வு மோடச் உள்ளது (எல்லா பொருள்களையும் நெருங்குகிறது என்று சொல்லுங்கள்)?"}}');
 ;// CONCATENATED MODULE: ./src/app/ui/locales/wiki-software-template/th.json
-const wiki_software_template_th_namespaceObject = {};
+const wiki_software_template_th_namespaceObject = /*#__PURE__*/JSON.parse('{"lang":{"label":"ภาษาแม่แบบ","description":"ภาษาที่ข้อความแม่แบบจะถูกแสดง"},"name":{"label":"ชื่อ","description":"ชื่อทางการ หรือชื่อที่พบมากที่สุด"},"status":{"label":"สถานะ","description":"สถานะปัจจุบันของโครงการ"},"license":{"label":"สัญญาอนุญาต","description":"มีสัญญาอนุญาตเสรีประเภทใด หรือเป็นซอฟต์แวร์ที่เป็นกรรมสิทธิ์?"},"price":{"label":"ราคา","description":"มีค่าใช้จ่ายหากเป็นซอฟต์แวร์ที่เป็นกรรมสิทธิ์ หากไม่ได้ระบุราคา แสดงว่าแอปพลิเคชันใช้งานได้ฟรี"},"web":{"label":"ที่อยู่เว็บ"},"repo":{"label":"รหัสต้นฉบับ","description":"ลิงก์ URL เพื่อดูหรือดาวน์โหลดรหัสต้นฉบับ (เช่น Git รุ่นย่อย หรือ CVS)"},"logo":{"label":"โลโก้","description":"ภาพสัญลักษณ์ของซอฟต์แวร์หรือโลโก้"},"screenshot":{"label":"ภาพถ่ายหน้าจอ"},"description":{"label":"คำอธิบาย","description":"คำอธิบายโดยย่อ สิ่งใดที่ทำให้เครื่องมือนี้แตกต่างจากเครื่องมืออื่น ๆ (โปรดเขียนคำอธิบายด้วยตนเอง โดยไม่คัดลอกมาจากเว็บไซต์)"},"author":{"label":"ผู้เขียน","description":"ชื่อของผู้เขียน หรือลิงก์ไปยังหน้าผู้ใช้ OSM-wiki ของผู้นั้น"},"platform":{"label":"แพลตฟอร์มที่รองรับการทำงาน","description":"รายชื่อแพลตฟอร์มที่รองรับการทำงาน"},"genre":{"label":"ประเภท","description":"หมวดหมู่หลักของเครื่องมือนี้"},"languages":{"label":"ภาษา","description":"ภาษาที่รองรับ (รายการรหัสภาษาที่ถูกต้องโดยคั่นด้วยเครื่องหมายอัฒภาค (คอมมา)) หรือจำนวนภาษาที่รองรับ"},"languagesurl":{"label":"URL ภาษา","description":"ลิงก์ไปยังรายการภาษาทั้งหมดที่รองรับจริง ซึ่งระบุไว้ในหน้าอื่น (เช่น หน้าพอร์ทัลสำหรับซอฟต์แวร์นั้น หรือแหล่งเก็บซอฟต์แวร์)"},"coverage":{"label":"ขอบเขตพื้นที่","description":"ขอบเขตหรือภูมิภาคเป้าหมายของแอป รูปแบบ: \\"ทวีป, ประเทศ, ภูมิภาค, ...\\" หากต้องการให้ใช้งานได้ทั่วโลก ให้ระบุว่า \\"Worldwide\\" หรือเว้นว่างไว้"},"code":{"label":"โค้ด","description":"รายชื่อภาษาโปรแกรมที่ใช้"},"framework":{"label":"เฟรมเวิร์ก","description":"รายการเฟรมเวิร์กที่ใช้"},"version":{"label":"รุ่น","description":"รุ่นล่าสุด"},"date":{"label":"วัดที่เผยแพร่","description":"วัดที่เผยแพร่ล่าสุด"},"asin":{"label":"รหัสประจำตัวของ Amazon","description":"หมายเลขประจำตัวมาตรฐานของ Amazon สำหรับ Amazon Appstore สำหรับ Android"},"bbWorldID":{"label":"รหัส BlackBerry ID","description":"รหัสแอปพลิเคชัน BlackBerry World"},"fDroidID":{"label":"รหัส F-Droid ID","description":"รหัสแอปพลิเคชัน F-Droid"},"firefoxMarketplaceID":{"label":"รหัส Firefox Marketplace ID","description":"รหัสแอปพลิเคชัน Mozilla Firefox Marketplace"},"googlePlayID":{"label":"รหัส Google Play ID","description":"รหัสแอปพลิเคชัน Google Play Store"},"huaweiAppGalleryID":{"label":"รหัส Huawei AppGallery ID","description":"รหัส HUAWEI AppGallery ID"},"appleStoreID":{},"macAppStoreID":{},"microsoftAppID":{},"obtainiumLink":{},"map":{},"mapData":{},"datasource":{},"rotateMap":{},"3D":{},"showWebsite":{},"showPhoneNumber":{},"showOpeningHours":{},"routing":{},"createRouteManually":{},"calculateRoute":{},"createRouteViaWaypoints":{},"profiles":{},"turnRestrictions":{},"calculateRouteOffline":{},"routingProviders":{},"avoidTraffic":{},"trafficProvider":{},"navigating":{},"findLocation":{},"findNearbyPOI":{},"navToPoint":{},"voice":{},"keepOnRoad":{},"turnLanes":{},"withoutGPS":{},"predefinedRoute":{},"tracking":{},"customInterval":{},"trackFormats":{},"geotagging":{},"fastWayPointAdding":{},"uploadGPX":{},"monitoring":{},"showTrack":{},"showExistingTrack":{},"showAltitudeDiagram":{},"showDOP":{},"showSatellites":{},"showNMEAlive":{},"showSpeed":{},"sendPosition":{},"addPOI":{},"editPOI":{},"addWay":{},"editGeom":{},"editTags":{},"editRelations":{},"viewNotes":{},"createNotes":{},"editNotes":{},"editSource":{},"offsetDBsupport":{},"uploadOSMData":{},"rendererOutputFormats":{},"accessibility":{},"textOnlyUI":{},"brailleUI":{},"explorerMode":{},"publicTransportMode":{},"dangerWarnings":{},"screenReader":{},"screenReaderLang":{},"taginfo":{}}');
 ;// CONCATENATED MODULE: ./src/app/ui/locales/wiki-software-template/tr.json
 const wiki_software_template_tr_namespaceObject = {};
 ;// CONCATENATED MODULE: ./src/app/ui/locales/wiki-software-template/uk.json
