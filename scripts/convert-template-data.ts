@@ -40,19 +40,19 @@ function captureConvertToJsonOutput(): string {
   return output;
 }
 
-function formatWithPrettier(files: string[]) {
+function formatWithOxfmt(files: string[]) {
   const require = createRequire(import.meta.url);
-  const prettierBin = path.join(
-    path.dirname(require.resolve("prettier/package.json")),
-    "bin/prettier.cjs",
+  const oxfmtBin = path.join(
+    path.dirname(require.resolve("oxfmt/package.json")),
+    "bin/oxfmt",
   );
 
-  const result = spawnSync(process.execPath, [prettierBin, "--write", ...files], {
+  const result = spawnSync(process.execPath, [oxfmtBin, "--write", ...files], {
     stdio: "inherit",
   });
 
   if (result.status !== 0) {
-    throw new Error(`prettier exited with code ${result.status}`);
+    throw new Error(`oxfmt exited with code ${result.status}`);
   }
 }
 
@@ -76,7 +76,7 @@ function main() {
     const fileName = `${fileNames[lang] ?? lang}.json`;
     const filePath = path.join(templateDir, fileName);
 
-    // Write compact JSON and let prettier apply the repo formatting, so short
+    // Write compact JSON and let oxfmt apply the repo formatting, so short
     // objects are collapsed onto one line as in the existing locale files.
     writeFileSync(filePath, JSON.stringify(content));
     written.push(filePath);
@@ -84,7 +84,7 @@ function main() {
     console.info(`Written ${path.relative(process.cwd(), filePath)}`);
   }
 
-  formatWithPrettier(written);
+  formatWithOxfmt(written);
 }
 
 main();

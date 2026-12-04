@@ -1,6 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "eslint", "oxc", "unicorn", "jsx-a11y", "react"],
+  "plugins": [
+    "typescript",
+    "eslint",
+    "oxc",
+    "unicorn",
+    "jsx-a11y",
+    "react"
+  ],
   "categories": {
     "correctness": "error",
     "suspicious": "warn",
@@ -28,12 +35,17 @@
     "jsx-a11y/no-autofocus": "warn",
     "jsx-a11y/no-noninteractive-element-interactions": "warn",
     "jsx-a11y/no-static-element-interactions": "warn",
-    "jsx-a11y/prefer-tag-over-role": "warn"
+    "jsx-a11y/prefer-tag-over-role": "warn",
+    "unicorn/no-useless-spread": "warn"
   },
   "settings": {
     "react": {
       "version": "19.3.1"
     }
   },
-  "ignorePatterns": ["dist", "docs", "node_modules"]
+  "ignorePatterns": [
+    "dist",
+    "docs",
+    "node_modules"
+  ]
 }
