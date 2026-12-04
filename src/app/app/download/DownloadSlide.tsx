@@ -47,7 +47,7 @@ export function DownloadSlide({
   const { t } = useTranslation();
 
   const userOS = ["Web", getUserOS()].filter((p) => p) as string[];
-  const userOSLowerCase = userOS.map((p) => p.toLowerCase());
+  const userOSLowerCase = new Set(userOS.map((p) => p.toLowerCase()));
 
   const links = {
     android: [
@@ -171,7 +171,7 @@ export function DownloadSlide({
       )}
 
       {platformWithLinks
-        .filter((p) => userOSLowerCase.includes(p) && links[p].length > 0)
+        .filter((p) => userOSLowerCase.has(p) && links[p].length > 0)
         .map((platform) => (
           <>
             <h3 className="mt-6 mb-2 font-semibold">
@@ -190,7 +190,7 @@ export function DownloadSlide({
         ))}
 
       {platformWithLinks
-        .filter((p) => !userOSLowerCase.includes(p) && links[p].length > 0)
+        .filter((p) => !userOSLowerCase.has(p) && links[p].length > 0)
         .map((platform) => (
           <>
             <h3 className="mt-6 mb-2 font-semibold">

@@ -1,4 +1,5 @@
 // Copy from https://github.com/caleb531/goatcounter-js/blob/main/src/index.ts
+// oxlint-disable-next-line unicorn/require-module-specifiers
 export {};
 
 // The type for the goatcounter global variable

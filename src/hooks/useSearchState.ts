@@ -95,13 +95,13 @@ export function useSearchState() {
     (key?: string) => {
       if (key) {
         return isEqual(
-          [...Object.entries(getBrowserContext())].filter((e) => e[0] === key),
+          Object.entries(getBrowserContext()).filter((e) => e[0] === key),
           [...searchParams].filter((e) => e[0] === key),
         );
       }
 
       return isEqual(
-        [...Object.entries(getBrowserContext())],
+        Object.entries(getBrowserContext()),
         [...searchParams].filter((e) => e[0] !== "search"),
       );
     },
