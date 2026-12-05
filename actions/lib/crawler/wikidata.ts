@@ -492,11 +492,6 @@ SELECT DISTINCT
   (GROUP_CONCAT(?licenseShortName; SEPARATOR = ";") AS ?license)
 WHERE
 {
-  {
-    SELECT DISTINCT 
-      ?item
-      (SAMPLE(?licenseShortName) AS ?licenseShortName)
-    WHERE {
 ${Filter}
 
       OPTIONAL { ?item wdt:P856 ?webDef. }
