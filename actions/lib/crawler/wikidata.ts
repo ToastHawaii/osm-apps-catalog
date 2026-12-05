@@ -183,18 +183,13 @@ export function transform(result: any) {
 export async function request(query: string) {
   const base = "https://query-next.wikidata.org/sparql";
 
-  const cleanedQuery = query
-    .replace(/\s*#.*$/gm, "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return await postJson(base, { query: cleanedQuery });
+  return await postJson(base, { query });
 }
 
 const Filter = `
-  # instance of / subclass of
+# instance of / subclass of
+  VALUES ?type { wd:Q7397 wd:Q86715518 wd:Q4505959 wd:Q134215473 wd:Q41362222 }
   ?item (wdt:P31*/wdt:P279*) ?type
-  FILTER(?type IN(wd:Q7397, wd:Q86715518, wd:Q4505959, wd:Q134215473, wd:Q41362222))
   { # based on / uses / main subject
     VALUES ?v { wd:Q936 wd:Q125124940 wd:Q116859711 wd:Q25822543 wd:Q121746037 wd:Q121563476 }
     ?item (wdt:P144|wdt:P2283|wdt:P921) ?v
@@ -214,49 +209,49 @@ export const AppQueries = [
 SELECT DISTINCT 
   ?item ?itemLabel 
   ?desc 
-  (SAMPLE(?motto) AS ?motto)
-  (SAMPLE(?subtitle) AS ?subtitle)
+  (SAMPLE(?mottoInner) AS ?motto)
+  (SAMPLE(?subtitleInner) AS ?subtitle)
   (GROUP_CONCAT(DISTINCT ?icon; SEPARATOR = ";") AS ?icons) 
   (GROUP_CONCAT(DISTINCT ?logo; SEPARATOR = ";") AS ?logos) 
   (GROUP_CONCAT(DISTINCT ?img; SEPARATOR = ";") AS ?imgs) 
   (GROUP_CONCAT(DISTINCT ?common; SEPARATOR = ";") AS ?commons) 
   (GROUP_CONCAT(DISTINCT ?video; SEPARATOR = ";") AS ?videos) 
-  (SAMPLE(?webDef) AS ?webDef)
-  (SAMPLE(?web) AS ?web)
-  (SAMPLE(?docDef) AS ?docDef)
-  (SAMPLE(?doc) AS ?doc)
-  (SAMPLE(?forumDef) AS ?forumDef)
-  (SAMPLE(?forum) AS ?forum)
+  (SAMPLE(?webDefInner) AS ?webDef)
+  (SAMPLE(?webInner) AS ?web)
+  (SAMPLE(?docDefInner) AS ?docDef)
+  (SAMPLE(?docInner) AS ?doc)
+  (SAMPLE(?forumDefInner) AS ?forumDef)
+  (SAMPLE(?forumInner) AS ?forum)
   (GROUP_CONCAT(DISTINCT ?author; SEPARATOR = ", ") AS ?authors)
-  (SAMPLE(?sourceCode) AS ?sourceCode)
+  (SAMPLE(?sourceCodeInner) AS ?sourceCode)
   # Programming languages
   (GROUP_CONCAT(DISTINCT ?progLg; SEPARATOR = ";") AS ?progLgs)
   # Languages
   (GROUP_CONCAT(DISTINCT ?lgCode; SEPARATOR = ";") AS ?lgs)
   # Contribution languages URL
-  (SAMPLE(?lgsUrl) AS ?lgsUrl) 
+  (SAMPLE(?lgsUrlInner) AS ?lgsUrl) 
 
   # Installation
-  (SAMPLE(?asin) AS ?asin) 
-  (SAMPLE(?google) AS ?google) 
-  (SAMPLE(?huawei) AS ?huawei) 
-  (SAMPLE(?fDroid) AS ?fDroid) 
-  (SAMPLE(?apple) AS ?apple) 
-  (SAMPLE(?microsoft) AS ?microsoft) 
+  (SAMPLE(?asinInner) AS ?asin) 
+  (SAMPLE(?googleInner) AS ?google) 
+  (SAMPLE(?huaweiInner) AS ?huawei) 
+  (SAMPLE(?fDroidInner) AS ?fDroid) 
+  (SAMPLE(?appleInner) AS ?apple) 
+  (SAMPLE(?microsoftInner) AS ?microsoft) 
 
   # Community
-  (SAMPLE(?matrix) AS ?matrix) 
-  (SAMPLE(?bluesky) AS ?bluesky) 
-  (SAMPLE(?mastodon) AS ?mastodon) 
-  (SAMPLE(?lemmy) AS ?lemmy) 
-  (SAMPLE(?issues) AS ?issues)
+  (SAMPLE(?matrixInner) AS ?matrix) 
+  (SAMPLE(?blueskyInner) AS ?bluesky) 
+  (SAMPLE(?mastodonInner) AS ?mastodon) 
+  (SAMPLE(?lemmyInner) AS ?lemmy) 
+  (SAMPLE(?issuesInner) AS ?issues)
 
   # Telegram
-  (SAMPLE(?telegDef) AS ?telegDef)
-  (SAMPLE(?teleg) AS ?teleg)
-  (SAMPLE(?subreddit) AS ?subreddit) 
-  (SAMPLE(?irc) AS ?irc) 
-  (SAMPLE(?donation) AS ?donation) 
+  (SAMPLE(?telegDefInner) AS ?telegDef)
+  (SAMPLE(?telegInner) AS ?teleg)
+  (SAMPLE(?subredditInner) AS ?subreddit) 
+  (SAMPLE(?ircInner) AS ?irc) 
+  (SAMPLE(?donationInner) AS ?donation) 
   ?modified 
 WHERE {
 ${Filter}
@@ -268,41 +263,41 @@ ${Filter}
     FILTER(LANG(?desc) = "mul" || LANG(?desc) = "en")
   }
   OPTIONAL {
-    ?item wdt:P1451 ?motto
-    FILTER(LANG(?motto) = "mul" || LANG(?motto) = "en")
+    ?item wdt:P1451 ?mottoInner
+    FILTER(LANG(?mottoInner) = "mul" || LANG(?mottoInner) = "en")
   }
   OPTIONAL { 
-    ?item wdt:P1680 ?subtitle
-    FILTER(LANG(?subtitle) = "mul" || LANG(?subtitle) = "en")
+    ?item wdt:P1680 ?subtitleInner
+    FILTER(LANG(?subtitleInner) = "mul" || LANG(?subtitleInner) = "en")
   }
   OPTIONAL { ?item wdt:P8972 ?icon }
   OPTIONAL { ?item wdt:P154 ?logo }
   OPTIONAL { ?item wdt:P18 ?img }
   OPTIONAL { ?item wdt:P373 ?common }
   OPTIONAL { ?item wdt:P10 ?video }
-  OPTIONAL { ?item wdt:P856 ?webDef }
+  OPTIONAL { ?item wdt:P856 ?webDefInner }
   OPTIONAL {
     ?item p:P856 ?webStat.
-    ?webStat ps:P856 ?web;
+    ?webStat ps:P856 ?webInner;
       pq:P407 ?webLg.
     ?webLg wdt:P218 ?webLgCode
     FILTER(?webLgCode = "en")
   }
   OPTIONAL {
     ?item p:P1343 ?docDefStat.
-    ?docDefStat pq:P2699 ?docDef
+    ?docDefStat pq:P2699 ?docDefInner
   }
   OPTIONAL {
     ?item p:P973 ?docStat.
-    ?docStat ps:P973 ?doc;
+    ?docStat ps:P973 ?docInner;
       pq:P407 ?docLg.
     ?docLg wdt:P218 ?docLgCode
     FILTER(?docLgCode = "en")
   }
-  OPTIONAL { ?item wdt:P10027 ?forumDef }
+  OPTIONAL { ?item wdt:P10027 ?forumDefInner }
   OPTIONAL {
     ?item p:P10027 ?forumStat.
-    ?forumStat ps:P10027 ?forum;
+    ?forumStat ps:P10027 ?forumInner;
       pq:P407 ?forumLg.
     ?forumLg wdt:P218 ?forumLgCode
     FILTER(?forumLgCode = "en")
@@ -319,7 +314,7 @@ ${Filter}
     }
     BIND(COALESCE(?aEn, ?aMul) AS ?author)
   }
-  OPTIONAL { ?item wdt:P1324 ?sourceCode }
+  OPTIONAL { ?item wdt:P1324 ?sourceCodeInner }
   OPTIONAL {
     ?item wdt:P277 ?plItem.
     OPTIONAL {
@@ -338,34 +333,34 @@ ${Filter}
     OPTIONAL { ?lg wdt:P219 ?lgCode }
     BIND(IF(?lg = wd:Q20923490, "mul", ?lgCode) AS ?languageCode)
   }
-  OPTIONAL { ?item wdt:P11254 ?lgsUrl }
-  OPTIONAL { ?item wdt:P5749 ?asin }
-  OPTIONAL { ?item wdt:P3597 ?fDroid }
-  OPTIONAL { ?item wdt:P3418 ?google }
-  OPTIONAL { ?item wdt:P8940 ?huawei }
-  OPTIONAL { ?item wdt:P3861 ?apple }
-  OPTIONAL { ?item wdt:P5885 ?microsoft }
-  OPTIONAL { ?item wdt:P11478 ?matrix }
-  OPTIONAL { ?item wdt:P4033 ?mastodon }
-  OPTIONAL { ?item wdt:P11947 ?lemmy }
-  OPTIONAL { ?item wdt:P12361 ?bluesky }
-  OPTIONAL { ?item wdt:P1401 ?issues }
+  OPTIONAL { ?item wdt:P11254 ?lgsUrlInner }
+  OPTIONAL { ?item wdt:P5749 ?asinInner }
+  OPTIONAL { ?item wdt:P3597 ?fDroidInner }
+  OPTIONAL { ?item wdt:P3418 ?googleInner }
+  OPTIONAL { ?item wdt:P8940 ?huaweiInner }
+  OPTIONAL { ?item wdt:P3861 ?appleInner }
+  OPTIONAL { ?item wdt:P5885 ?microsoftInner }
+  OPTIONAL { ?item wdt:P11478 ?matrixInner }
+  OPTIONAL { ?item wdt:P4033 ?mastodonInner }
+  OPTIONAL { ?item wdt:P11947 ?lemmyInner }
+  OPTIONAL { ?item wdt:P12361 ?blueskyInner }
+  OPTIONAL { ?item wdt:P1401 ?issuesInner }
   OPTIONAL {
     ?item p:P3789 ?telegStat.
-    ?telegStat ps:P3789 ?telegDef;
+    ?telegStat ps:P3789 ?telegDefInner;
       pq:P3831 wd:Q87410646
   }
   OPTIONAL {
     ?item p:P3789 ?telegStat.
-    ?telegStat ps:P3789 ?teleg;
+    ?telegStat ps:P3789 ?telegInner;
       pq:P3831 wd:Q87410646;
       pq:P407 ?telegLg.
     ?telegLg wdt:P218 ?telegLgCode
     FILTER(?telegLgCode = "en")
   }
-  OPTIONAL { ?item wdt:P3984 ?subreddit }
-  OPTIONAL { ?item wdt:P1613 ?irc }
-  OPTIONAL { ?item wdt:P13631 ?donation }
+  OPTIONAL { ?item wdt:P3984 ?subredditInner }
+  OPTIONAL { ?item wdt:P1613 ?ircInner }
+  OPTIONAL { ?item wdt:P13631 ?donationInner }
   ?item schema:dateModified ?modified
 }
 GROUP BY ?item 
@@ -434,12 +429,12 @@ SELECT DISTINCT
   ?item 
   (GROUP_CONCAT(DISTINCT ?osLabel; SEPARATOR = ";") AS ?os)
   (GROUP_CONCAT(DISTINCT ?platform; SEPARATOR = ";") AS ?platforms)
-  (SAMPLE(?asin) AS ?asin) 
-  (SAMPLE(?google) AS ?google) 
-  (SAMPLE(?huawei) AS ?huawei) 
-  (SAMPLE(?fDroid) AS ?fDroid) 
-  (SAMPLE(?apple) AS ?apple) 
-  (SAMPLE(?microsoft) AS ?microsoft) 
+  (SAMPLE(?asinInner) AS ?asin) 
+  (SAMPLE(?googleInner) AS ?google) 
+  (SAMPLE(?huaweiInner) AS ?huawei) 
+  (SAMPLE(?fDroidInner) AS ?fDroid) 
+  (SAMPLE(?appleInner) AS ?apple) 
+  (SAMPLE(?microsoftInner) AS ?microsoft) 
 WHERE {
 ${Filter}
 
@@ -451,12 +446,12 @@ ${Filter}
     ?item wdt:P400/rdfs:label ?platform
     FILTER((LANG(?platform) = "mul" || LANG(?platform) = "en"))
   }
-  OPTIONAL { ?item wdt:P5749 ?asin. }
-  OPTIONAL { ?item wdt:P3597 ?fDroid. }
-  OPTIONAL { ?item wdt:P3418 ?google. }
-  OPTIONAL { ?item wdt:P8940 ?huawei. }
-  OPTIONAL { ?item wdt:P3861 ?apple. }
-  OPTIONAL { ?item wdt:P5885 ?microsoft. }
+  OPTIONAL { ?item wdt:P5749 ?asinInner. }
+  OPTIONAL { ?item wdt:P3597 ?fDroidInner. }
+  OPTIONAL { ?item wdt:P3418 ?googleInner. }
+  OPTIONAL { ?item wdt:P8940 ?huaweiInner. }
+  OPTIONAL { ?item wdt:P3861 ?appleInner. }
+  OPTIONAL { ?item wdt:P5885 ?microsoftInner. }
 }
 GROUP BY ?item 
 `,
@@ -464,16 +459,16 @@ GROUP BY ?item
   `
 SELECT DISTINCT 
   ?item
-  (SAMPLE(?webDef) AS ?webDef)
-  (SAMPLE(?web) AS ?web)
+  (SAMPLE(?webDefInner) AS ?webDef)
+  (SAMPLE(?webInner) AS ?web)
   (MAX(?date) AS ?lastRelease)
 WHERE {
 ${Filter}
 
-  OPTIONAL { ?item wdt:P856 ?webDef. }
+  OPTIONAL { ?item wdt:P856 ?webDefInner. }
   OPTIONAL { 
     ?item p:P856 ?webStat. 
-    ?webStat ps:P856 ?web.
+    ?webStat ps:P856 ?webInner.
     ?webStat pq:P407 ?webLg.
     ?webLg wdt:P218 ?webLgCode 
     FILTER(?webLgCode = "en")
@@ -487,30 +482,25 @@ GROUP BY ?item
   `
 SELECT DISTINCT 
   ?item
-  (SAMPLE(?webDef) AS ?webDef)
-  (SAMPLE(?web) AS ?web)
-  (GROUP_CONCAT(?licenseShortName; SEPARATOR = ";") AS ?license)
+  (SAMPLE(?webDefInner) AS ?webDef)
+  (SAMPLE(?webInner) AS ?web)
+  (GROUP_CONCAT(DISTINCT ?licenseShortName; SEPARATOR = ";") AS ?license)
 WHERE
 {
 ${Filter}
 
-      OPTIONAL { ?item wdt:P856 ?webDef. }
-      OPTIONAL { 
-        ?item p:P856 ?webStat. 
-        ?webStat ps:P856 ?web.
-        ?webStat pq:P407 ?webLg.
-        ?webLg wdt:P218 ?webLgCode 
-        FILTER(?webLgCode = "en")
-      }
-          
-      ?item wdt:P275 ?license.
-      ?license wdt:P1813 ?licenseShortName
-    }
-    GROUP BY ?item 
-             ?license
+  OPTIONAL { ?item wdt:P856 ?webDefInner. }
+  OPTIONAL { 
+    ?item p:P856 ?webStat. 
+    ?webStat ps:P856 ?webInner.
+    ?webStat pq:P407 ?webLg.
+    ?webLg wdt:P218 ?webLgCode 
+    FILTER(?webLgCode = "en")
   }
-  
-  OPTIONAL { FILTER(LANG(?licenseShortName) = "mul" || LANG(?licenseShortName) = "en") }
+
+  ?item wdt:P275 ?licenseInner.
+  ?licenseInner wdt:P1813 ?licenseShortName
+  FILTER(LANG(?licenseShortName) = "mul" || LANG(?licenseShortName) = "en")
 }
 GROUP BY ?item`,
 ];
@@ -555,13 +545,13 @@ ${Filter}
   }
   UNION
   {
-    ?item wdt:P1451 ?motto.
-    BIND(LANG(?motto) AS ?lg)
+    ?item wdt:P1451 ?mottoInner.
+    BIND(LANG(?mottoInner) AS ?lg)
   }
   UNION
   {
-    ?item wdt:P1680 ?subtitle. 
-    BIND(LANG(?subtitle) AS ?lg)
+    ?item wdt:P1680 ?subtitleInner. 
+    BIND(LANG(?subtitleInner) AS ?lg)
   }
 
   OPTIONAL {
@@ -575,13 +565,13 @@ ${Filter}
   }
 
   OPTIONAL {
-    ?item wdt:P1451 ?motto.
-    FILTER(LANG(?motto) = ?lg)
+    ?item wdt:P1451 ?mottoInner.
+    FILTER(LANG(?mottoInner) = ?lg)
   }
 
   OPTIONAL {
-    ?item wdt:P1680 ?subtitle. 
-    FILTER(LANG(?subtitle) = ?lg)
+    ?item wdt:P1680 ?subtitleInner. 
+    FILTER(LANG(?subtitleInner) = ?lg)
   }
 
   ?item schema:dateModified ?modified
