@@ -364,10 +364,10 @@ export const ngramsData = {
         }
       }
     }
-    `;return console.info(`Load: https://api.github.com/graphql, body: ${JSON.stringify({query:a.replace(/\s+/g," ").replaceAll('\\"','"')})}`),await e.graphql(a)}function uF2(t){return(0,oe.uniqBy)(t,e=>e.nameWithOwner).length!==t.length}async function uX(t){let e=await sX(t);e=(0,nh.uniqBy)(e,r=>r.nameWithOwner);let i=(0,nh.groupBy)(e,r=>r.name);Object.entries(i).filter(r=>r[1].length>1).flatMap(r=>r[1]).forEach(r=>{r.name=`${r.name} by ${r.owner.login}`}),await hn.load("large");let a=e.map(r=>rh(hn,r));return console.info("Found "+a.length+" projects in GitHub"),a}async function sh(t,e){let i=[],a;do{let r={list:"embeddedin",eititle:`Template:${t}`,einamespace:"0",eilimit:"500"};a&&(r.eicontinue=a);let n=await dX(r);i.push(...await dF2(n,t,e)),a=n.continue?.eicontinue}while(a);return i}async function dX(t){return await He("https://wiki.openstreetmap.org/w/api.php",{...t,origin:"*",action:"query",formatversion:"2",format:"json"})}var AF2="af|ast|az|id|ms|bs|br|ca|cs|da|de|et|en|es|eo|eu|fr|fy|gl|hr|ia|is|it|ht|gcf|ku|lv|lb|lt|hu|nl|no|nn|oc|pl|pnb|pt|ro|sq|sk|sl|sr-latn|fi|sv|tl|vi|tr|diq|el|be|bg|mk|mn|ru|sr|uk|hy|he|ar|fa|ps|ne|bn|ta|ml|si|th|my|ka|ko|tzm|zh-hans|zh-hant|ja|yue",cX=new RegExp(`^(${AF2}):`,"i");async function dF2(t,e,i){let a=t.query.embeddedin,r=[],n=[];for(let s of a){let o=cX.test(s.title);i==="en"?o||n.push(s.pageid):o&&n.push(s.pageid),n.length>=50&&(r.push(...await AX(n,e)),n=[])}return n.length>0&&r.push(...await AX(n,e)),r}async function AX(t,e){let i={prop:"revisions",rvprop:"content|timestamp",rvslots:"main",pageids:t.join("|")},a=await dX(i),r=[];for(let n of Object.values(a.query.pages)){let s=n.revisions[0].slots.main.content,o=gX(s,e);for(let u of o)u.language=cX.test(n.title)?n.title.split(":",1)[0]:"en",u.sourceWiki=n.title,u.timestamp=n.revisions[0].timestamp;r.push(...o)}return r}function cF2(t){let e;do e=t,t=t.replace(/(<!--.*?-->)|(<!--[\w\W\n\s]+?-->)|{{Historic[_ ]artifact[_ ]start(.|\n)*?{{Historic[_ ]artifact[_ ]end}}/g,"");while(t!==e);return t}function gX(t,e){let i=[],a;e!=="Communication channels"&&(a=gX(t,"Communication channels")[0]),t=cF2(t);let r=new RegExp("{{"+e.replace(" ","[_ ]"),"gi"),n=t.search(r);for(;n!==-1;){let s=t.substring(n),o=zK(s,0);t=s.substring(o+1),s=s.substring(0,o+1),s=s.substring(s.indexOf("|"),s.length-2).trim();let u=gF2(s);u.communicationChannels=a||{},i.push(u),n=t.search(r)}return i}function gF2(t){let e={},i=t.split(/\|(?![^{]*})(?![^[]*\])/g);i.shift();for(let a in i){let r=i[a].trim(),n=r.indexOf("="),s=r.substring(0,n).trim(),o=r.substring(n+1).trim();o&&(e[s]=o)}return e}function pn(t=""){return/<((s(trike)?)|(del))>/gi.test(t)}function mX(t){let e=/{{#language:([\w-]+)/.exec(t);return e?e[1]:t}function $7(t,e){t=(t||"").replace(/{{PAGENAME}}/gi,e||"");let i={name:t};{let a=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))\])/gi,r=a.exec(t);r&&(i.website=a0(r[2]).toString(),t=t.replace(a,"").trim(),t&&(i.name=t))}{let a=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)) ([^\]]*)\])/gi,r=a.exec(t);r&&(i.name=r[5],i.website=a0(r[2]).toString(),t=t.replace(a,""))}{let a=/\[\[([^\]]*(?![^|]))(\|([^\]]*))?\]\]/g,r=a.exec(t);r&&(r[3]?i.name=r[3]:i.name=r[1],i.wiki=G0(r[1]),t=t.replace(a,""))}{let a=/\[\[([^\]]*)\]\]/g,r=a.exec(t);r&&(i.name=r[1],i.wiki=G0(r[1]),t=t.replace(a,""))}return i.name=le(i.name),i}function P0(t=""){{let i=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))\])/gi.exec(t);if(i)return i[2]}{let i=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)) ([^\]]*)\])/gi.exec(t);if(i)return i[2]}{let i=/\[\[([^\]]*(?![^|]))(\|([^\]]*))?\]\]/g.exec(t);if(i)return G0(i[1])}{let i=/{{URL\|((https?:\/\/(www\.)?)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))}}/gi.exec(t);if(i)return i[1]}{let i=/{{[Gg]it[Hh]ub[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)(\|([^(}})]+))?}}/gi.exec(t);if(i)return`https://github.com/${i[1]}`}{let i=/{{[Gg]it[Ll]ab[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)(\|([^(}})]+))?}}/gi.exec(t);if(i)return`https://gitlab.com/${i[1]}`}{let i=/(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))/gi.exec(t);if(i)return i[1]}}function le(t=""){{let e=/<ref>([^<]*)<\/ref>/g;t=t.replace(e,"")}{let e=/\[\[:wikipedia:([^\]]*(?![^|]))(\|([^\]]*))?\]\]/gi;t=t.replace(e,'<a href="https://en.wikipedia.org/wiki/$1" target="_blank" rel="noreferrer">$3</a>')}{let e=/\[\[:wikipedia:([^\]]*)\]\]/gi;t=t.replace(e,'<a href="https://en.wikipedia.org/wiki/$1" target="_blank" rel="noreferrer">$1</a>')}{let e=/\[\[([^\]]*(?![^|]))(\|([^\]]*))?\]\]/,i=e.exec(t);for(;i;)t=t.replace(e,`<a href="${G0(i[1])}" target="_blank" rel="noreferrer">${i[3]}</a>`),i=e.exec(t)}{let e=/\[\[([^\]]*)\]\]/,i=e.exec(t);for(;i;)t=t.replace(e,`<a href="${G0(i[1])}" target="_blank" rel="noreferrer">${i[1]}</a>`),i=e.exec(t)}{let e=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))\])/gi;t=t.replace(e,'<a href="$2" target="_blank" rel="noreferrer">$2</a>')}{let e=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)) ([^\]]*)\])/gi;t=t.replace(e,'<a href="$2" target="_blank" rel="noreferrer">$5</a>')}{let e=/{{(Key|Tag|TagKey)\|([^}|]*)(\|([^}|]*))?}}/gi,i=e.exec(t);for(;i;)i[4]?t=t.replace(e,'<a href="https://wiki.openstreetmap.org/wiki/Key:$2" target="_blank" rel="noreferrer">$2</a>=<a href="https://wiki.openstreetmap.org/wiki/Tag:$2=$4" target="_blank" rel="noreferrer">$4</a>'):t=t.replace(e,'<a href="https://wiki.openstreetmap.org/wiki/Key:$2" target="_blank" rel="noreferrer">$2</a>=*'),i=e.exec(t)}{let e=/'''([^(''')]*)'''/g;t=t.replace(e,"<strong>$1</strong>");let i=/''([^('')]*)''/g;t=t.replace(i,"<em>$1</em>")}{let e=/{{GitHub[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)}}/gi;t=t.replace(e,'<a href="https://github.com/$1" target="_blank" rel="noreferrer">$1</a>')}{let e=/{{GitHub[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)(\|([^(}})]+))?}}/gi;t=t.replace(e,'<a href="https://github.com/$1" target="_blank" rel="noreferrer">$5</a>')}{let e=/{{GitLab[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)}}/gi;t=t.replace(e,'<a href="https://gitlab.com/$1" target="_blank" rel="noreferrer">$1</a>')}{let e=/{{GitLab[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)(\|([^(}})]+))?}}/gi;t=t.replace(e,'<a href="https://gitlab.com/$1" target="_blank" rel="noreferrer">$5</a>')}{let e=/{{U(ser)?(\|([^(}})]+))}}/gi;t=t.replace(e,i=>{let a=i.substring(2,i.length-2).split("|"),r=a[1],n=r,s=r,o,u=Object.fromEntries(a.slice(2).map(d=>d.split("=")));return typeof u.wiki=="string"&&(n=u.wiki),typeof u.osm=="string"&&(s=u.osm),n?o=`https://wiki.openstreetmap.org/wiki/User:${n}`:s&&(o=`https://www.openstreetmap.org/user/${s}`),`<a href="${o}" target="_blank" rel="noreferrer">${r}</a>`})}{let e=/{{Osm( )?User(\|([^(}})]+))}}/gi;t=t.replace(e,i=>{let r=i.substring(2,i.length-2).split("|")[1];return`<a href="https://www.openstreetmap.org/user/${r}" target="_blank" rel="noreferrer">${r}</a>`})}return t=t.replaceAll(/!&#33;/g,"!!"),t}var ue=j5(U1(),1);function mF2(t){return t.match(/\[\[(?:File|Image):([^|\]]+)/i)?.[1].trim()}function Ht(t){if(!t)return[];let e=mF2(t);return e&&(t=e),[`https://wiki.openstreetmap.org/wiki/Special:FilePath/${encodeURIComponent(t.replace(/ /g,"_"))}`]}function Q6(t){if(!t)return!1;switch(t.toUpperCase()){case"C":case"C++":case"PYTHON":case"SQL":case"WEBSITE":return!1}return!0}function w6(t){return Number.isNaN(Number.parseInt(t,10))?t=t.replaceAll("_","-").toLowerCase():t="mul",t}function oh(t){if(!t)return!1;switch(t.toUpperCase()){case"ARM ARCHITECTURE":case"GTK":case"X86":case"X86-64":return!1}return!0}function hX(t){let e={name:l0($7(t.name,t.sourceWiki).name),unmaintained:k1(t.status,"unmaintained"),lastRelease:qm(t.date)||"",description:gn(le(t.description||"")),images:Ht(t.screenshot),logos:Ht(t.logo),imageWiki:t.screenshot||t.logo,website:L4(P0(t.web)),documentation:G0(t.sourceWiki)||"",source:[{name:"Software",language:t.language.toLowerCase(),id:t.sourceWiki,url:G0(t.sourceWiki)||"",lastChange:t.timestamp||""}],author:le(t.author||"").split(l1).map(C4).filter(i=>i).join(", "),sourceCode:L4(P0(t.repo||t.git||t.svn)),programmingLanguages:(t.code||"").split(l1).map(C4).filter(i=>i).map(i=>Ia(i)||i),gratis:t.price?Ut([t.price.toUpperCase()],["GRATIS","FREE","0"]):void 0,libre:Gt(t.license),price:t.price,license:le(t.license||"").split(l1).map(C4).filter(i=>i),languages:(t.languages||"").split(l1).map(C4).filter(Q6).map(w6),languagesUrl:L4(t.languagesurl),genre:v2(t.genre),topics:v2(t.genre),platform:[...(t.platform||"").replace(/\[\[/g,"").replace(/\]\]/g,"").split(l1).map(C4),t.asin||t.fDroidID||t.obtainiumLink||t.googlePlayID||t.huaweiAppGalleryID?"Android":"",t.appleStoreID?"iOS":"",t.macAppStoreID?"Mac OS":"",t.microsoftAppID?"Windows":""].filter(oh).map(i=>Mt(i)||i),coverage:[],install:{asin:t.asin,fDroidID:t.fDroidID,obtainiumLink:t.obtainiumLink,googlePlayID:t.googlePlayID,huaweiAppGalleryID:(t.huaweiAppGalleryID||"").match(/\d+$/)?.[0]||"",appleStoreID:(t.appleStoreID||"").match(/\d+$/)?.[0]||"",macAppStoreID:(t.macAppStoreID||"").match(/\d+$/)?.[0]||"",microsoftAppID:t.microsoftAppID},map:{map:v2(t.map),mapData:v2(t.mapData),datasource:v2(t.datasource),rotateMap:v2(t.rotateMap),"3D":v2(t["3D"]),showWebsite:v2(t.showWebsite),showPhoneNumber:v2(t.showPhoneNumber),showOpeningHours:v2(t.showOpeningHours)},routing:{routing:v2(t.routing),createRouteManually:v2(t.createRouteManually),calculateRoute:v2(t.calculateRoute),createRouteViaWaypoints:v2(t.createRouteViaWaypoints),profiles:v2(t.profiles),turnRestrictions:v2(t.turnRestrictions),calculateRouteOffline:v2(t.calculateRouteOffline),routingProviders:v2(t.routingProviders),avoidTraffic:v2(t.avoidTraffic),trafficProvider:v2(t.trafficProvider)},navigating:{navigating:v2(t.navigating),findLocation:v2(t.findLocation),findNearbyPOI:v2(t.findNearbyPOI),navToPoint:v2(t.navToPoint),voice:v2(t.voice),keepOnRoad:v2(t.keepOnRoad),turnLanes:v2(t.turnLanes),withoutGPS:v2(t.withoutGPS),predefinedRoute:v2(t.predefinedRoute)},tracking:{tracking:v2(t.tracking),customInterval:v2(t.customInterval),trackFormats:v2(t.trackFormats||t.formats),geotagging:v2(t.geotagging),fastWayPointAdding:v2(t.fastWayPointAdding),uploadGPX:v2(t.uploadGPX)},monitoring:{monitoring:v2(t.monitoring),showTrack:v2(t.showTrack),showExistingTrack:v2(t.showExistingTrack),showAltitudeDiagram:v2(t.showAltitudeDiagram),showDOP:v2(t.showDOP),showSatellites:v2(t.showSatellites),showNMEAlive:v2(t.showNMEAlive),showSpeed:v2(t.showSpeed),sendPosition:v2(t.sendPosition)},editing:{addPOI:v2(t.addPOI),editPOI:v2(t.editPOI),addWay:v2(t.addWay),editGeom:v2(t.editGeom),editTags:v2(t.editTags),editRelations:v2(t.editRelations),viewNotes:v2(t.viewNotes),createNotes:v2(t.createNotes),editNotes:v2(t.editNotes),editSource:v2(t.editSource),offsetDBsupport:v2(t.offsetDBsupport),uploadOSMData:v2(t.uploadOSMData)},rendering:{rendererOutputFormats:v2(t.rendererOutputFormats)},accessibility:{accessibility:v2(t.accessibility),textOnlyUI:v2(t.textOnlyUI),brailleUI:v2(t.brailleUI),explorerMode:v2(t.explorerMode),publicTransportMode:v2(t.publicTransportMode),dangerWarnings:v2(t.dangerWarnings),screenReader:v2(t.screenReader),screenReaderLang:(t.screenReaderLang||"").split(l1).map(C4).filter(Q6).map(w6)},community:{forum:t.communicationChannels.forum,forumTag:t.communicationChannels["forum tag"],irc:t.communicationChannels["irc channel"]?{server:t.communicationChannels["irc server"],channel:t.communicationChannels["irc channel"]}:void 0,matrix:t.communicationChannels["matrix room"],bluesky:t.communicationChannels["bluesky handle"],mastodon:t.communicationChannels["mastodon address"],issueTracker:L4(P0(t.communicationChannels["issue tracker"])),githubDiscussions:t.communicationChannels["github discussions"],telegram:t.communicationChannels.telegram,slack:L4(t.communicationChannels["slack url"])}};if(t.coverage){let i=t.coverage.split(eh).map(C4).filter(a=>a).map(ue.upperFirst);e.coverage.push(...i)}e.platform=(0,ue.uniq)(e.platform).sort(),e.languages=(0,ue.uniq)(e.languages).sort(),e.coverage=(0,ue.uniq)(e.coverage).sort(),vl(t.datasource)&&e.topics.push(...(t.datasource||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),o1(t["3D"])&&e.topics.push("3D"),o1(t.showWebsite,t.showPhoneNumber,t.showOpeningHours,t.findNearbyPOI)&&e.topics.push("POI"),o1(t.routing,t.createRouteManually,t.calculateRoute,t.calculateRouteOffline)&&e.topics.push("Routing"),vl(t.profiles)&&e.topics.push(...(t.profiles||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),o1(t.navigating,t.navToPoint,t.predefinedRoute)&&e.topics.push("Navi"),o1(t.findLocation)&&e.topics.push("Search"),o1(t.tracking)&&e.topics.push("Track logging"),vl(t.geotagging)&&e.topics.push(...(t.geotagging||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),o1(t.monitoring)&&e.topics.push("Track monitoring"),t.rendererOutputFormats&&e.topics.push("Rendering"),o1(t.addPOI,t.editPOI,t.addWay,t.editGeom,t.editTags,t.editRelations)&&e.topics.push("Editor"),o1(t.viewNotes,t.createNotes,t.editNotes)&&e.topics.push("Notes"),vl(t.editSource)&&e.topics.push(...(t.editSource||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),vl(t.accessibility)&&(e.topics.push(...(t.accessibility||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),e.topics.push("Accessibility")),o1(t.accessibility)&&e.topics.push("Accessibility"),o1(t.textOnlyUI,t.brailleUI,t.explorerMode,t.screenReader)&&e.topics.push("Blind"),e.topics=(0,ue.uniq)(e.topics).sort();{let i=$7(t.name,t.sourceWiki);e.name=l0(i.name||e.name),e.website=e.website||i.website,e.documentation=e.documentation||i.wiki||""}{let i=$7(t.web,t.sourceWiki);e.name=l0(e.name||i.name),e.website=i.website||e.website,e.documentation=e.documentation||i.wiki||""}{let i=$7(t.wiki,t.sourceWiki);e.name=l0(e.name||i.name),e.website=e.website||i.website,e.documentation=i.wiki||e.documentation}return e}function vl(t=""){return t=t.toUpperCase(),t&&t!=="YES"&&t!=="NO"&&t!=="NONE"&&t!=="?"}var Ot=j5(U1(),1);function pX(t){t.name.includes("Parkulator")&&(console.info(t.material),console.info(k1(t.material,"{{gray cell|{{?}}}}")),console.info(Zm(t.material,"{{yes")));let e={name:l0($7(t.name,t.sourceWiki).name),description:gn(le(t.descr||"")),images:Ht(t.image),logos:[],imageWiki:t.image,source:[{name:"ServiceItem",language:t.language.toLowerCase(),id:t.sourceWiki,url:G0(t.sourceWiki)||"",lastChange:t.timestamp||""}],sourceCode:L4(P0(t.material)),libre:t.material&&!Zm(t.material,"{{gray cell")?Zm(t.material,"{{yes"):void 0,languages:(t.lang||"").split(l1).map(mX).map(C4).filter(Q6).map(w6),languagesUrl:L4(P0(t.lang)),genre:(t.genre||"").split(l1).map(C4).filter(a=>a).map(Ot.upperFirst).sort(),topics:(t.genre||"").split(l1).map(C4).filter(a=>a).map(Ot.upperFirst).sort(),platform:[],coverage:[],install:{},community:{}};t.region&&e.coverage.push(...t.region.split(eh).map(C4).filter(a=>a).map(Ot.upperFirst)),e.languages=(0,Ot.uniq)(e.languages).sort(),e.coverage=(0,Ot.uniq)(e.coverage).sort(),e.topics=(0,Ot.uniq)(e.topics).sort();let i=$7(t.name,t.sourceWiki);return e.name=l0(i.name||e.name),e.website=i.website,e.documentation=i.wiki||e.documentation,e}var rQ=j5(U1(),1);function kX(t){let e={name:l0($7(t.name,t.sourceWiki).name),lastRelease:qm(t.date)||"",description:gn(le(t.description||"")),images:Ht(t.screenshot),logos:Ht(t.logo),imageWiki:t.screenshot||t.logo,website:L4(P0(t.slippy_web)),documentation:G0(t.sourceWiki)||"",source:[{name:"Layer",language:t.language.toLowerCase(),id:t.sourceWiki,url:G0(t.sourceWiki)||"",lastChange:t.timestamp||""}],sourceCode:L4(P0(t.style_web)||P0(t.repo)),author:le(t.author||"").split(l1).map(C4).filter(i=>i).join(", "),languages:(t.tiles_languages||"").split(l1).map(C4).filter(Q6).map(w6),languagesUrl:L4(t.tiles_languagesurl),genre:[],topics:[],platform:["Web"],coverage:[],install:{},license:(0,rQ.uniq)([...le(t.tiles_license||"").split(l1).map(C4).filter(i=>i),...le(t.style_license||"").split(l1).map(C4).filter(i=>i)]),libre:t.tiles_license||t.style_license?Gt([t.tiles_license,t.style_license]):void 0,community:{forum:t.communicationChannels.forum,forumTag:t.communicationChannels["forum tag"],irc:t.communicationChannels["irc channel"]?{server:t.communicationChannels["irc server"],channel:t.communicationChannels["irc channel"]}:void 0,matrix:t.communicationChannels["matrix room"],bluesky:t.communicationChannels["bluesky handle"],mastodon:t.communicationChannels["mastodon address"],issueTracker:L4(t.bugtracker_web)||L4(P0(t.communicationChannels["issue tracker"])),githubDiscussions:t.communicationChannels["github discussions"],telegram:t.communicationChannels.telegram,slack:L4(t.communicationChannels["slack url"])}};return o1(t.notlayer)||(e.topics.push("Tile layer"),e.genre.push("Tile layer")),t.slippy_web&&(e.topics.push("Slippy map"),e.genre.push("Slippy map")),e.languages=(0,rQ.uniq)(e.languages).sort(),e}async function fX(t){let e=(await sh("Software",t)).filter(i=>!pn(i.name)&&!pn(i.web)&&!k1(i.status,"unfinished")&&(!k1(i.status,"unmaintained")||L4(P0(i.web))||i.asin||i.fDroidID||i.obtainiumLink||i.googlePlayID||i.huaweiAppGalleryID||i.appleStoreID||i.macAppStoreID||i.microsoftAppID)&&!k1(i.status,"broken")&&i.name!=="software template").map(i=>hX(i));return console.info("Found "+e.length+" software templates in OSM Wiki"),e}async function bX(t){let e=(await sh("Layer",t)).filter(i=>!pn(i.name)&&!pn(i.slippy_web)&&!o1(i.discontinued)&&i.name!=="layer template").map(i=>kX(i));return console.info("Found "+e.length+" layer templates in OSM Wiki"),e}async function yX(t){let e=(await sh("Service item",t)).filter(i=>!pn(i.name)).map(i=>pX(i));return console.info("Found "+e.length+" service item templates in OSM Wiki"),e}async function EX(){let t=await He("https://taginfo.openstreetmap.org/api/4/projects/all"),e="https://taginfo.openstreetmap.org/projects/",i=t.data.map(a=>({name:a.name,website:L4(a.project_url),images:[],logos:a.icon_url?[L4(a.icon_url)]:[],documentation:L4(a.doc_url),source:[{name:"taginfo",url:e+a.id,lastChange:t.data_until}],description:a.description,genre:[],topics:[],languages:[],platform:[],coverage:[],install:{},community:{}}));return console.info("Found "+i.length+" projects in TagInfo"),i}var Il=j5(U1(),1);function vX(t){let e=["ROUTE PLANNING SOFTWARE","ROUTE PLANNING TOOL","OPENSTREETMAP ROUTING TOOL","ROUTING SOFTWARE","RENDERING SOFTWARE","OPENSTREETMAP EXTRACTION TOOL","OPENSTREETMAP EDITOR SOFTWARE","STREET-LEVEL IMAGERY SERVICE","OPENSTREETMAP CHANGESET REVIEW TOOL","TASKING MANAGER","CONVERTER","OPENSTREETMAP VIEWING TOOL","OPENSTREETMAP WELCOMING TOOL","OPENSTREETMAP MONITORING TOOL","AUTOMOTIVE NAVIGATION SYSTEM","OSM HASHTAG TOOL","OPENSTREETMAP COMPARING TOOL"],i=[];return i.push(...(t.types?.value||"").split(";").filter(a=>e.includes(a.toUpperCase())).map(a=>a.replaceAll("OpenStreetMap ","").replaceAll("OSM ","").replaceAll("street-level imagery service","street-level imagery")).map(Il.upperFirst)),t.streetImg?.value==="y"&&i.push("Street-level imagery"),(0,Il.uniq)(i)}function hF2(t){if(!t)return;let e=a0(t);return{server:e.hostname,channel:e.pathname.substring(1)||e.hash}}function IX(t){return{name:t.itemLabel?.value||"",lastRelease:(t.lastRelease?.value||"").split("T")[0]||"",subtitle:t.motto?.value||t.subtitle?.value||"",description:t.desc?.value||"",images:(t.imgs?.value||"").split(";").filter(e=>e).map(gm),logos:[...(t.icons?.value||"").split(";"),...(t.logos?.value||"").split(";")].filter(e=>e).map(gm),commons:(t.commons?.value||"").split(";").filter(e=>e),videos:(t.videos?.value||"").split(";").filter(e=>e).map(gm),website:t.web?.value||t.webDef?.value?a0(t.web?.value||t.webDef?.value).toString():"",documentation:t.doc?.value||t.docDef?.value||"",author:t.authors?.value||"",libre:iX(t.types?.value)||Gt(t.license?.value),license:(t.license?.value||"").split(";").filter(e=>e),sourceCode:t.sourceCode?.value||"",programmingLanguages:(t.progLgs?.value||"").split(";").filter(e=>e).map(e=>Ia(e)||e),languages:(t.lgs?.value||"").split(";").filter(Q6).map(w6),languagesUrl:t.lgsUrl?.value||"",genre:vX(t),topics:[...vX(t),...v2(t.topics?.value),...v2(t.genres?.value),...v2(t.subjects?.value),...v2(t.fows?.value),...v2(t.depicts?.value)],platform:(0,Il.uniq)([...[...(t.platforms?.value||"").split(";"),...(t.os?.value||"").split(";")].filter(oh).map(e=>Mt(e)||e),t.asin?.value||t.google?.value||t.huawei?.value||t.fDroid?.value?"Android":void 0,t.apple?.value?"iOS":void 0,t.microsoft?.value?"Windows":void 0,...(t.types?.value||"").split(";").map(e=>Mt(e))].filter(e=>e)),coverage:[],install:{asin:t.asin?.value,googlePlayID:t.google?.value,huaweiAppGalleryID:t.huawei?.value,fDroidID:t.fDroid?.value,appleStoreID:t.apple?.value,microsoftAppID:t.microsoft?.value},hasGoal:{crowdsourcingStreetLevelImagery:t.streetImg?t.streetImg.value==="y":void 0},community:{forum:t.forum?.value||t.forumDef?.value,irc:hF2(t.irc?.value),bluesky:t.bluesky?.value,matrix:t.matrix?.value,mastodon:t.mastodon?.value,lemmy:t.lemmy?.value,issueTracker:t.issues?.value,telegram:t.teleg?.value||t.telegDef?.value,reddit:t.subreddit?.value},funding:t.donation?.value?[{url:t.donation?.value,source:t.item.value}]:[],source:[{name:"Wikidata",id:t.item.value.split("/").pop(),language:t.lg?.value,url:t.item.value,lastChange:t.modified?.value}]}}async function BX(t){let e="https://query-next.wikidata.org/sparql",i=t.replace(/\s*#.*$/gm,"").replace(/\s+/g," ").trim();return await aQ(e,{query:i})}var Ba=`
-  # instance of / subclass of
+    `;return console.info(`Load: https://api.github.com/graphql, body: ${JSON.stringify({query:a.replace(/\s+/g," ").replaceAll('\\"','"')})}`),await e.graphql(a)}function uF2(t){return(0,oe.uniqBy)(t,e=>e.nameWithOwner).length!==t.length}async function uX(t){let e=await sX(t);e=(0,nh.uniqBy)(e,r=>r.nameWithOwner);let i=(0,nh.groupBy)(e,r=>r.name);Object.entries(i).filter(r=>r[1].length>1).flatMap(r=>r[1]).forEach(r=>{r.name=`${r.name} by ${r.owner.login}`}),await hn.load("large");let a=e.map(r=>rh(hn,r));return console.info("Found "+a.length+" projects in GitHub"),a}async function sh(t,e){let i=[],a;do{let r={list:"embeddedin",eititle:`Template:${t}`,einamespace:"0",eilimit:"500"};a&&(r.eicontinue=a);let n=await dX(r);i.push(...await dF2(n,t,e)),a=n.continue?.eicontinue}while(a);return i}async function dX(t){return await He("https://wiki.openstreetmap.org/w/api.php",{...t,origin:"*",action:"query",formatversion:"2",format:"json"})}var AF2="af|ast|az|id|ms|bs|br|ca|cs|da|de|et|en|es|eo|eu|fr|fy|gl|hr|ia|is|it|ht|gcf|ku|lv|lb|lt|hu|nl|no|nn|oc|pl|pnb|pt|ro|sq|sk|sl|sr-latn|fi|sv|tl|vi|tr|diq|el|be|bg|mk|mn|ru|sr|uk|hy|he|ar|fa|ps|ne|bn|ta|ml|si|th|my|ka|ko|tzm|zh-hans|zh-hant|ja|yue",cX=new RegExp(`^(${AF2}):`,"i");async function dF2(t,e,i){let a=t.query.embeddedin,r=[],n=[];for(let s of a){let o=cX.test(s.title);i==="en"?o||n.push(s.pageid):o&&n.push(s.pageid),n.length>=50&&(r.push(...await AX(n,e)),n=[])}return n.length>0&&r.push(...await AX(n,e)),r}async function AX(t,e){let i={prop:"revisions",rvprop:"content|timestamp",rvslots:"main",pageids:t.join("|")},a=await dX(i),r=[];for(let n of Object.values(a.query.pages)){let s=n.revisions[0].slots.main.content,o=gX(s,e);for(let u of o)u.language=cX.test(n.title)?n.title.split(":",1)[0]:"en",u.sourceWiki=n.title,u.timestamp=n.revisions[0].timestamp;r.push(...o)}return r}function cF2(t){let e;do e=t,t=t.replace(/(<!--.*?-->)|(<!--[\w\W\n\s]+?-->)|{{Historic[_ ]artifact[_ ]start(.|\n)*?{{Historic[_ ]artifact[_ ]end}}/g,"");while(t!==e);return t}function gX(t,e){let i=[],a;e!=="Communication channels"&&(a=gX(t,"Communication channels")[0]),t=cF2(t);let r=new RegExp("{{"+e.replace(" ","[_ ]"),"gi"),n=t.search(r);for(;n!==-1;){let s=t.substring(n),o=zK(s,0);t=s.substring(o+1),s=s.substring(0,o+1),s=s.substring(s.indexOf("|"),s.length-2).trim();let u=gF2(s);u.communicationChannels=a||{},i.push(u),n=t.search(r)}return i}function gF2(t){let e={},i=t.split(/\|(?![^{]*})(?![^[]*\])/g);i.shift();for(let a in i){let r=i[a].trim(),n=r.indexOf("="),s=r.substring(0,n).trim(),o=r.substring(n+1).trim();o&&(e[s]=o)}return e}function pn(t=""){return/<((s(trike)?)|(del))>/gi.test(t)}function mX(t){let e=/{{#language:([\w-]+)/.exec(t);return e?e[1]:t}function $7(t,e){t=(t||"").replace(/{{PAGENAME}}/gi,e||"");let i={name:t};{let a=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))\])/gi,r=a.exec(t);r&&(i.website=a0(r[2]).toString(),t=t.replace(a,"").trim(),t&&(i.name=t))}{let a=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)) ([^\]]*)\])/gi,r=a.exec(t);r&&(i.name=r[5],i.website=a0(r[2]).toString(),t=t.replace(a,""))}{let a=/\[\[([^\]]*(?![^|]))(\|([^\]]*))?\]\]/g,r=a.exec(t);r&&(r[3]?i.name=r[3]:i.name=r[1],i.wiki=G0(r[1]),t=t.replace(a,""))}{let a=/\[\[([^\]]*)\]\]/g,r=a.exec(t);r&&(i.name=r[1],i.wiki=G0(r[1]),t=t.replace(a,""))}return i.name=le(i.name),i}function P0(t=""){{let i=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))\])/gi.exec(t);if(i)return i[2]}{let i=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)) ([^\]]*)\])/gi.exec(t);if(i)return i[2]}{let i=/\[\[([^\]]*(?![^|]))(\|([^\]]*))?\]\]/g.exec(t);if(i)return G0(i[1])}{let i=/{{URL\|((https?:\/\/(www\.)?)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))}}/gi.exec(t);if(i)return i[1]}{let i=/{{[Gg]it[Hh]ub[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)(\|([^(}})]+))?}}/gi.exec(t);if(i)return`https://github.com/${i[1]}`}{let i=/{{[Gg]it[Ll]ab[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)(\|([^(}})]+))?}}/gi.exec(t);if(i)return`https://gitlab.com/${i[1]}`}{let i=/(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))/gi.exec(t);if(i)return i[1]}}function le(t=""){{let e=/<ref>([^<]*)<\/ref>/g;t=t.replace(e,"")}{let e=/\[\[:wikipedia:([^\]]*(?![^|]))(\|([^\]]*))?\]\]/gi;t=t.replace(e,'<a href="https://en.wikipedia.org/wiki/$1" target="_blank" rel="noreferrer">$3</a>')}{let e=/\[\[:wikipedia:([^\]]*)\]\]/gi;t=t.replace(e,'<a href="https://en.wikipedia.org/wiki/$1" target="_blank" rel="noreferrer">$1</a>')}{let e=/\[\[([^\]]*(?![^|]))(\|([^\]]*))?\]\]/,i=e.exec(t);for(;i;)t=t.replace(e,`<a href="${G0(i[1])}" target="_blank" rel="noreferrer">${i[3]}</a>`),i=e.exec(t)}{let e=/\[\[([^\]]*)\]\]/,i=e.exec(t);for(;i;)t=t.replace(e,`<a href="${G0(i[1])}" target="_blank" rel="noreferrer">${i[1]}</a>`),i=e.exec(t)}{let e=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))\])/gi;t=t.replace(e,'<a href="$2" target="_blank" rel="noreferrer">$2</a>')}{let e=/(\[(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//=]*)) ([^\]]*)\])/gi;t=t.replace(e,'<a href="$2" target="_blank" rel="noreferrer">$5</a>')}{let e=/{{(Key|Tag|TagKey)\|([^}|]*)(\|([^}|]*))?}}/gi,i=e.exec(t);for(;i;)i[4]?t=t.replace(e,'<a href="https://wiki.openstreetmap.org/wiki/Key:$2" target="_blank" rel="noreferrer">$2</a>=<a href="https://wiki.openstreetmap.org/wiki/Tag:$2=$4" target="_blank" rel="noreferrer">$4</a>'):t=t.replace(e,'<a href="https://wiki.openstreetmap.org/wiki/Key:$2" target="_blank" rel="noreferrer">$2</a>=*'),i=e.exec(t)}{let e=/'''([^(''')]*)'''/g;t=t.replace(e,"<strong>$1</strong>");let i=/''([^('')]*)''/g;t=t.replace(i,"<em>$1</em>")}{let e=/{{GitHub[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)}}/gi;t=t.replace(e,'<a href="https://github.com/$1" target="_blank" rel="noreferrer">$1</a>')}{let e=/{{GitHub[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)(\|([^(}})]+))?}}/gi;t=t.replace(e,'<a href="https://github.com/$1" target="_blank" rel="noreferrer">$5</a>')}{let e=/{{GitLab[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)}}/gi;t=t.replace(e,'<a href="https://gitlab.com/$1" target="_blank" rel="noreferrer">$1</a>')}{let e=/{{GitLab[_ ]link\|(((?:[-;:&=+$,\w]+@)?[A-Za-z0-9.-]+|(?:www\.|[-;:&=+$,\w]+@)[A-Za-z0-9.-]+)((?:\/[+~%/.\w\-_]*)?\??(?:[-+=&;%@.\w_]*)#?(?:[.!/\\\w]*))?)(\|([^(}})]+))?}}/gi;t=t.replace(e,'<a href="https://gitlab.com/$1" target="_blank" rel="noreferrer">$5</a>')}{let e=/{{U(ser)?(\|([^(}})]+))}}/gi;t=t.replace(e,i=>{let a=i.substring(2,i.length-2).split("|"),r=a[1],n=r,s=r,o,u=Object.fromEntries(a.slice(2).map(d=>d.split("=")));return typeof u.wiki=="string"&&(n=u.wiki),typeof u.osm=="string"&&(s=u.osm),n?o=`https://wiki.openstreetmap.org/wiki/User:${n}`:s&&(o=`https://www.openstreetmap.org/user/${s}`),`<a href="${o}" target="_blank" rel="noreferrer">${r}</a>`})}{let e=/{{Osm( )?User(\|([^(}})]+))}}/gi;t=t.replace(e,i=>{let r=i.substring(2,i.length-2).split("|")[1];return`<a href="https://www.openstreetmap.org/user/${r}" target="_blank" rel="noreferrer">${r}</a>`})}return t=t.replaceAll(/!&#33;/g,"!!"),t}var ue=j5(U1(),1);function mF2(t){return t.match(/\[\[(?:File|Image):([^|\]]+)/i)?.[1].trim()}function Ht(t){if(!t)return[];let e=mF2(t);return e&&(t=e),[`https://wiki.openstreetmap.org/wiki/Special:FilePath/${encodeURIComponent(t.replace(/ /g,"_"))}`]}function Q6(t){if(!t)return!1;switch(t.toUpperCase()){case"C":case"C++":case"PYTHON":case"SQL":case"WEBSITE":return!1}return!0}function w6(t){return Number.isNaN(Number.parseInt(t,10))?t=t.replaceAll("_","-").toLowerCase():t="mul",t}function oh(t){if(!t)return!1;switch(t.toUpperCase()){case"ARM ARCHITECTURE":case"GTK":case"X86":case"X86-64":return!1}return!0}function hX(t){let e={name:l0($7(t.name,t.sourceWiki).name),unmaintained:k1(t.status,"unmaintained"),lastRelease:qm(t.date)||"",description:gn(le(t.description||"")),images:Ht(t.screenshot),logos:Ht(t.logo),imageWiki:t.screenshot||t.logo,website:L4(P0(t.web)),documentation:G0(t.sourceWiki)||"",source:[{name:"Software",language:t.language.toLowerCase(),id:t.sourceWiki,url:G0(t.sourceWiki)||"",lastChange:t.timestamp||""}],author:le(t.author||"").split(l1).map(C4).filter(i=>i).join(", "),sourceCode:L4(P0(t.repo||t.git||t.svn)),programmingLanguages:(t.code||"").split(l1).map(C4).filter(i=>i).map(i=>Ia(i)||i),gratis:t.price?Ut([t.price.toUpperCase()],["GRATIS","FREE","0"]):void 0,libre:Gt(t.license),price:t.price,license:le(t.license||"").split(l1).map(C4).filter(i=>i),languages:(t.languages||"").split(l1).map(C4).filter(Q6).map(w6),languagesUrl:L4(t.languagesurl),genre:v2(t.genre),topics:v2(t.genre),platform:[...(t.platform||"").replace(/\[\[/g,"").replace(/\]\]/g,"").split(l1).map(C4),t.asin||t.fDroidID||t.obtainiumLink||t.googlePlayID||t.huaweiAppGalleryID?"Android":"",t.appleStoreID?"iOS":"",t.macAppStoreID?"Mac OS":"",t.microsoftAppID?"Windows":""].filter(oh).map(i=>Mt(i)||i),coverage:[],install:{asin:t.asin,fDroidID:t.fDroidID,obtainiumLink:t.obtainiumLink,googlePlayID:t.googlePlayID,huaweiAppGalleryID:(t.huaweiAppGalleryID||"").match(/\d+$/)?.[0]||"",appleStoreID:(t.appleStoreID||"").match(/\d+$/)?.[0]||"",macAppStoreID:(t.macAppStoreID||"").match(/\d+$/)?.[0]||"",microsoftAppID:t.microsoftAppID},map:{map:v2(t.map),mapData:v2(t.mapData),datasource:v2(t.datasource),rotateMap:v2(t.rotateMap),"3D":v2(t["3D"]),showWebsite:v2(t.showWebsite),showPhoneNumber:v2(t.showPhoneNumber),showOpeningHours:v2(t.showOpeningHours)},routing:{routing:v2(t.routing),createRouteManually:v2(t.createRouteManually),calculateRoute:v2(t.calculateRoute),createRouteViaWaypoints:v2(t.createRouteViaWaypoints),profiles:v2(t.profiles),turnRestrictions:v2(t.turnRestrictions),calculateRouteOffline:v2(t.calculateRouteOffline),routingProviders:v2(t.routingProviders),avoidTraffic:v2(t.avoidTraffic),trafficProvider:v2(t.trafficProvider)},navigating:{navigating:v2(t.navigating),findLocation:v2(t.findLocation),findNearbyPOI:v2(t.findNearbyPOI),navToPoint:v2(t.navToPoint),voice:v2(t.voice),keepOnRoad:v2(t.keepOnRoad),turnLanes:v2(t.turnLanes),withoutGPS:v2(t.withoutGPS),predefinedRoute:v2(t.predefinedRoute)},tracking:{tracking:v2(t.tracking),customInterval:v2(t.customInterval),trackFormats:v2(t.trackFormats||t.formats),geotagging:v2(t.geotagging),fastWayPointAdding:v2(t.fastWayPointAdding),uploadGPX:v2(t.uploadGPX)},monitoring:{monitoring:v2(t.monitoring),showTrack:v2(t.showTrack),showExistingTrack:v2(t.showExistingTrack),showAltitudeDiagram:v2(t.showAltitudeDiagram),showDOP:v2(t.showDOP),showSatellites:v2(t.showSatellites),showNMEAlive:v2(t.showNMEAlive),showSpeed:v2(t.showSpeed),sendPosition:v2(t.sendPosition)},editing:{addPOI:v2(t.addPOI),editPOI:v2(t.editPOI),addWay:v2(t.addWay),editGeom:v2(t.editGeom),editTags:v2(t.editTags),editRelations:v2(t.editRelations),viewNotes:v2(t.viewNotes),createNotes:v2(t.createNotes),editNotes:v2(t.editNotes),editSource:v2(t.editSource),offsetDBsupport:v2(t.offsetDBsupport),uploadOSMData:v2(t.uploadOSMData)},rendering:{rendererOutputFormats:v2(t.rendererOutputFormats)},accessibility:{accessibility:v2(t.accessibility),textOnlyUI:v2(t.textOnlyUI),brailleUI:v2(t.brailleUI),explorerMode:v2(t.explorerMode),publicTransportMode:v2(t.publicTransportMode),dangerWarnings:v2(t.dangerWarnings),screenReader:v2(t.screenReader),screenReaderLang:(t.screenReaderLang||"").split(l1).map(C4).filter(Q6).map(w6)},community:{forum:t.communicationChannels.forum,forumTag:t.communicationChannels["forum tag"],irc:t.communicationChannels["irc channel"]?{server:t.communicationChannels["irc server"],channel:t.communicationChannels["irc channel"]}:void 0,matrix:t.communicationChannels["matrix room"],bluesky:t.communicationChannels["bluesky handle"],mastodon:t.communicationChannels["mastodon address"],issueTracker:L4(P0(t.communicationChannels["issue tracker"])),githubDiscussions:t.communicationChannels["github discussions"],telegram:t.communicationChannels.telegram,slack:L4(t.communicationChannels["slack url"])}};if(t.coverage){let i=t.coverage.split(eh).map(C4).filter(a=>a).map(ue.upperFirst);e.coverage.push(...i)}e.platform=(0,ue.uniq)(e.platform).sort(),e.languages=(0,ue.uniq)(e.languages).sort(),e.coverage=(0,ue.uniq)(e.coverage).sort(),vl(t.datasource)&&e.topics.push(...(t.datasource||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),o1(t["3D"])&&e.topics.push("3D"),o1(t.showWebsite,t.showPhoneNumber,t.showOpeningHours,t.findNearbyPOI)&&e.topics.push("POI"),o1(t.routing,t.createRouteManually,t.calculateRoute,t.calculateRouteOffline)&&e.topics.push("Routing"),vl(t.profiles)&&e.topics.push(...(t.profiles||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),o1(t.navigating,t.navToPoint,t.predefinedRoute)&&e.topics.push("Navi"),o1(t.findLocation)&&e.topics.push("Search"),o1(t.tracking)&&e.topics.push("Track logging"),vl(t.geotagging)&&e.topics.push(...(t.geotagging||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),o1(t.monitoring)&&e.topics.push("Track monitoring"),t.rendererOutputFormats&&e.topics.push("Rendering"),o1(t.addPOI,t.editPOI,t.addWay,t.editGeom,t.editTags,t.editRelations)&&e.topics.push("Editor"),o1(t.viewNotes,t.createNotes,t.editNotes)&&e.topics.push("Notes"),vl(t.editSource)&&e.topics.push(...(t.editSource||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),vl(t.accessibility)&&(e.topics.push(...(t.accessibility||"").split(l1).map(C4).filter(i=>i).map(ue.upperFirst)),e.topics.push("Accessibility")),o1(t.accessibility)&&e.topics.push("Accessibility"),o1(t.textOnlyUI,t.brailleUI,t.explorerMode,t.screenReader)&&e.topics.push("Blind"),e.topics=(0,ue.uniq)(e.topics).sort();{let i=$7(t.name,t.sourceWiki);e.name=l0(i.name||e.name),e.website=e.website||i.website,e.documentation=e.documentation||i.wiki||""}{let i=$7(t.web,t.sourceWiki);e.name=l0(e.name||i.name),e.website=i.website||e.website,e.documentation=e.documentation||i.wiki||""}{let i=$7(t.wiki,t.sourceWiki);e.name=l0(e.name||i.name),e.website=e.website||i.website,e.documentation=i.wiki||e.documentation}return e}function vl(t=""){return t=t.toUpperCase(),t&&t!=="YES"&&t!=="NO"&&t!=="NONE"&&t!=="?"}var Ot=j5(U1(),1);function pX(t){t.name.includes("Parkulator")&&(console.info(t.material),console.info(k1(t.material,"{{gray cell|{{?}}}}")),console.info(Zm(t.material,"{{yes")));let e={name:l0($7(t.name,t.sourceWiki).name),description:gn(le(t.descr||"")),images:Ht(t.image),logos:[],imageWiki:t.image,source:[{name:"ServiceItem",language:t.language.toLowerCase(),id:t.sourceWiki,url:G0(t.sourceWiki)||"",lastChange:t.timestamp||""}],sourceCode:L4(P0(t.material)),libre:t.material&&!Zm(t.material,"{{gray cell")?Zm(t.material,"{{yes"):void 0,languages:(t.lang||"").split(l1).map(mX).map(C4).filter(Q6).map(w6),languagesUrl:L4(P0(t.lang)),genre:(t.genre||"").split(l1).map(C4).filter(a=>a).map(Ot.upperFirst).sort(),topics:(t.genre||"").split(l1).map(C4).filter(a=>a).map(Ot.upperFirst).sort(),platform:[],coverage:[],install:{},community:{}};t.region&&e.coverage.push(...t.region.split(eh).map(C4).filter(a=>a).map(Ot.upperFirst)),e.languages=(0,Ot.uniq)(e.languages).sort(),e.coverage=(0,Ot.uniq)(e.coverage).sort(),e.topics=(0,Ot.uniq)(e.topics).sort();let i=$7(t.name,t.sourceWiki);return e.name=l0(i.name||e.name),e.website=i.website,e.documentation=i.wiki||e.documentation,e}var rQ=j5(U1(),1);function kX(t){let e={name:l0($7(t.name,t.sourceWiki).name),lastRelease:qm(t.date)||"",description:gn(le(t.description||"")),images:Ht(t.screenshot),logos:Ht(t.logo),imageWiki:t.screenshot||t.logo,website:L4(P0(t.slippy_web)),documentation:G0(t.sourceWiki)||"",source:[{name:"Layer",language:t.language.toLowerCase(),id:t.sourceWiki,url:G0(t.sourceWiki)||"",lastChange:t.timestamp||""}],sourceCode:L4(P0(t.style_web)||P0(t.repo)),author:le(t.author||"").split(l1).map(C4).filter(i=>i).join(", "),languages:(t.tiles_languages||"").split(l1).map(C4).filter(Q6).map(w6),languagesUrl:L4(t.tiles_languagesurl),genre:[],topics:[],platform:["Web"],coverage:[],install:{},license:(0,rQ.uniq)([...le(t.tiles_license||"").split(l1).map(C4).filter(i=>i),...le(t.style_license||"").split(l1).map(C4).filter(i=>i)]),libre:t.tiles_license||t.style_license?Gt([t.tiles_license,t.style_license]):void 0,community:{forum:t.communicationChannels.forum,forumTag:t.communicationChannels["forum tag"],irc:t.communicationChannels["irc channel"]?{server:t.communicationChannels["irc server"],channel:t.communicationChannels["irc channel"]}:void 0,matrix:t.communicationChannels["matrix room"],bluesky:t.communicationChannels["bluesky handle"],mastodon:t.communicationChannels["mastodon address"],issueTracker:L4(t.bugtracker_web)||L4(P0(t.communicationChannels["issue tracker"])),githubDiscussions:t.communicationChannels["github discussions"],telegram:t.communicationChannels.telegram,slack:L4(t.communicationChannels["slack url"])}};return o1(t.notlayer)||(e.topics.push("Tile layer"),e.genre.push("Tile layer")),t.slippy_web&&(e.topics.push("Slippy map"),e.genre.push("Slippy map")),e.languages=(0,rQ.uniq)(e.languages).sort(),e}async function fX(t){let e=(await sh("Software",t)).filter(i=>!pn(i.name)&&!pn(i.web)&&!k1(i.status,"unfinished")&&(!k1(i.status,"unmaintained")||L4(P0(i.web))||i.asin||i.fDroidID||i.obtainiumLink||i.googlePlayID||i.huaweiAppGalleryID||i.appleStoreID||i.macAppStoreID||i.microsoftAppID)&&!k1(i.status,"broken")&&i.name!=="software template").map(i=>hX(i));return console.info("Found "+e.length+" software templates in OSM Wiki"),e}async function bX(t){let e=(await sh("Layer",t)).filter(i=>!pn(i.name)&&!pn(i.slippy_web)&&!o1(i.discontinued)&&i.name!=="layer template").map(i=>kX(i));return console.info("Found "+e.length+" layer templates in OSM Wiki"),e}async function yX(t){let e=(await sh("Service item",t)).filter(i=>!pn(i.name)).map(i=>pX(i));return console.info("Found "+e.length+" service item templates in OSM Wiki"),e}async function EX(){let t=await He("https://taginfo.openstreetmap.org/api/4/projects/all"),e="https://taginfo.openstreetmap.org/projects/",i=t.data.map(a=>({name:a.name,website:L4(a.project_url),images:[],logos:a.icon_url?[L4(a.icon_url)]:[],documentation:L4(a.doc_url),source:[{name:"taginfo",url:e+a.id,lastChange:t.data_until}],description:a.description,genre:[],topics:[],languages:[],platform:[],coverage:[],install:{},community:{}}));return console.info("Found "+i.length+" projects in TagInfo"),i}var Il=j5(U1(),1);function vX(t){let e=["ROUTE PLANNING SOFTWARE","ROUTE PLANNING TOOL","OPENSTREETMAP ROUTING TOOL","ROUTING SOFTWARE","RENDERING SOFTWARE","OPENSTREETMAP EXTRACTION TOOL","OPENSTREETMAP EDITOR SOFTWARE","STREET-LEVEL IMAGERY SERVICE","OPENSTREETMAP CHANGESET REVIEW TOOL","TASKING MANAGER","CONVERTER","OPENSTREETMAP VIEWING TOOL","OPENSTREETMAP WELCOMING TOOL","OPENSTREETMAP MONITORING TOOL","AUTOMOTIVE NAVIGATION SYSTEM","OSM HASHTAG TOOL","OPENSTREETMAP COMPARING TOOL"],i=[];return i.push(...(t.types?.value||"").split(";").filter(a=>e.includes(a.toUpperCase())).map(a=>a.replaceAll("OpenStreetMap ","").replaceAll("OSM ","").replaceAll("street-level imagery service","street-level imagery")).map(Il.upperFirst)),t.streetImg?.value==="y"&&i.push("Street-level imagery"),(0,Il.uniq)(i)}function hF2(t){if(!t)return;let e=a0(t);return{server:e.hostname,channel:e.pathname.substring(1)||e.hash}}function IX(t){return{name:t.itemLabel?.value||"",lastRelease:(t.lastRelease?.value||"").split("T")[0]||"",subtitle:t.motto?.value||t.subtitle?.value||"",description:t.desc?.value||"",images:(t.imgs?.value||"").split(";").filter(e=>e).map(gm),logos:[...(t.icons?.value||"").split(";"),...(t.logos?.value||"").split(";")].filter(e=>e).map(gm),commons:(t.commons?.value||"").split(";").filter(e=>e),videos:(t.videos?.value||"").split(";").filter(e=>e).map(gm),website:t.web?.value||t.webDef?.value?a0(t.web?.value||t.webDef?.value).toString():"",documentation:t.doc?.value||t.docDef?.value||"",author:t.authors?.value||"",libre:iX(t.types?.value)||Gt(t.license?.value),license:(t.license?.value||"").split(";").filter(e=>e),sourceCode:t.sourceCode?.value||"",programmingLanguages:(t.progLgs?.value||"").split(";").filter(e=>e).map(e=>Ia(e)||e),languages:(t.lgs?.value||"").split(";").filter(Q6).map(w6),languagesUrl:t.lgsUrl?.value||"",genre:vX(t),topics:[...vX(t),...v2(t.topics?.value),...v2(t.genres?.value),...v2(t.subjects?.value),...v2(t.fows?.value),...v2(t.depicts?.value)],platform:(0,Il.uniq)([...[...(t.platforms?.value||"").split(";"),...(t.os?.value||"").split(";")].filter(oh).map(e=>Mt(e)||e),t.asin?.value||t.google?.value||t.huawei?.value||t.fDroid?.value?"Android":void 0,t.apple?.value?"iOS":void 0,t.microsoft?.value?"Windows":void 0,...(t.types?.value||"").split(";").map(e=>Mt(e))].filter(e=>e)),coverage:[],install:{asin:t.asin?.value,googlePlayID:t.google?.value,huaweiAppGalleryID:t.huawei?.value,fDroidID:t.fDroid?.value,appleStoreID:t.apple?.value,microsoftAppID:t.microsoft?.value},hasGoal:{crowdsourcingStreetLevelImagery:t.streetImg?t.streetImg.value==="y":void 0},community:{forum:t.forum?.value||t.forumDef?.value,irc:hF2(t.irc?.value),bluesky:t.bluesky?.value,matrix:t.matrix?.value,mastodon:t.mastodon?.value,lemmy:t.lemmy?.value,issueTracker:t.issues?.value,telegram:t.teleg?.value||t.telegDef?.value,reddit:t.subreddit?.value},funding:t.donation?.value?[{url:t.donation?.value,source:t.item.value}]:[],source:[{name:"Wikidata",id:t.item.value.split("/").pop(),language:t.lg?.value,url:t.item.value,lastChange:t.modified?.value}]}}async function BX(t){return await aQ("https://query-next.wikidata.org/sparql",{query:t})}var Ba=`
+# instance of / subclass of
+  VALUES ?type { wd:Q7397 wd:Q86715518 wd:Q4505959 wd:Q134215473 wd:Q41362222 }
   ?item (wdt:P31*/wdt:P279*) ?type
-  FILTER(?type IN(wd:Q7397, wd:Q86715518, wd:Q4505959, wd:Q134215473, wd:Q41362222))
   { # based on / uses / main subject
     VALUES ?v { wd:Q936 wd:Q125124940 wd:Q116859711 wd:Q25822543 wd:Q121746037 wd:Q121563476 }
     ?item (wdt:P144|wdt:P2283|wdt:P921) ?v
@@ -383,49 +383,49 @@ export const ngramsData = {
 SELECT DISTINCT 
   ?item ?itemLabel 
   ?desc 
-  (SAMPLE(?motto) AS ?motto)
-  (SAMPLE(?subtitle) AS ?subtitle)
+  (SAMPLE(?mottoInner) AS ?motto)
+  (SAMPLE(?subtitleInner) AS ?subtitle)
   (GROUP_CONCAT(DISTINCT ?icon; SEPARATOR = ";") AS ?icons) 
   (GROUP_CONCAT(DISTINCT ?logo; SEPARATOR = ";") AS ?logos) 
   (GROUP_CONCAT(DISTINCT ?img; SEPARATOR = ";") AS ?imgs) 
   (GROUP_CONCAT(DISTINCT ?common; SEPARATOR = ";") AS ?commons) 
   (GROUP_CONCAT(DISTINCT ?video; SEPARATOR = ";") AS ?videos) 
-  (SAMPLE(?webDef) AS ?webDef)
-  (SAMPLE(?web) AS ?web)
-  (SAMPLE(?docDef) AS ?docDef)
-  (SAMPLE(?doc) AS ?doc)
-  (SAMPLE(?forumDef) AS ?forumDef)
-  (SAMPLE(?forum) AS ?forum)
+  (SAMPLE(?webDefInner) AS ?webDef)
+  (SAMPLE(?webInner) AS ?web)
+  (SAMPLE(?docDefInner) AS ?docDef)
+  (SAMPLE(?docInner) AS ?doc)
+  (SAMPLE(?forumDefInner) AS ?forumDef)
+  (SAMPLE(?forumInner) AS ?forum)
   (GROUP_CONCAT(DISTINCT ?author; SEPARATOR = ", ") AS ?authors)
-  (SAMPLE(?sourceCode) AS ?sourceCode)
+  (SAMPLE(?sourceCodeInner) AS ?sourceCode)
   # Programming languages
   (GROUP_CONCAT(DISTINCT ?progLg; SEPARATOR = ";") AS ?progLgs)
   # Languages
   (GROUP_CONCAT(DISTINCT ?lgCode; SEPARATOR = ";") AS ?lgs)
   # Contribution languages URL
-  (SAMPLE(?lgsUrl) AS ?lgsUrl) 
+  (SAMPLE(?lgsUrlInner) AS ?lgsUrl) 
 
   # Installation
-  (SAMPLE(?asin) AS ?asin) 
-  (SAMPLE(?google) AS ?google) 
-  (SAMPLE(?huawei) AS ?huawei) 
-  (SAMPLE(?fDroid) AS ?fDroid) 
-  (SAMPLE(?apple) AS ?apple) 
-  (SAMPLE(?microsoft) AS ?microsoft) 
+  (SAMPLE(?asinInner) AS ?asin) 
+  (SAMPLE(?googleInner) AS ?google) 
+  (SAMPLE(?huaweiInner) AS ?huawei) 
+  (SAMPLE(?fDroidInner) AS ?fDroid) 
+  (SAMPLE(?appleInner) AS ?apple) 
+  (SAMPLE(?microsoftInner) AS ?microsoft) 
 
   # Community
-  (SAMPLE(?matrix) AS ?matrix) 
-  (SAMPLE(?bluesky) AS ?bluesky) 
-  (SAMPLE(?mastodon) AS ?mastodon) 
-  (SAMPLE(?lemmy) AS ?lemmy) 
-  (SAMPLE(?issues) AS ?issues)
+  (SAMPLE(?matrixInner) AS ?matrix) 
+  (SAMPLE(?blueskyInner) AS ?bluesky) 
+  (SAMPLE(?mastodonInner) AS ?mastodon) 
+  (SAMPLE(?lemmyInner) AS ?lemmy) 
+  (SAMPLE(?issuesInner) AS ?issues)
 
   # Telegram
-  (SAMPLE(?telegDef) AS ?telegDef)
-  (SAMPLE(?teleg) AS ?teleg)
-  (SAMPLE(?subreddit) AS ?subreddit) 
-  (SAMPLE(?irc) AS ?irc) 
-  (SAMPLE(?donation) AS ?donation) 
+  (SAMPLE(?telegDefInner) AS ?telegDef)
+  (SAMPLE(?telegInner) AS ?teleg)
+  (SAMPLE(?subredditInner) AS ?subreddit) 
+  (SAMPLE(?ircInner) AS ?irc) 
+  (SAMPLE(?donationInner) AS ?donation) 
   ?modified 
 WHERE {
 ${Ba}
@@ -437,41 +437,41 @@ ${Ba}
     FILTER(LANG(?desc) = "mul" || LANG(?desc) = "en")
   }
   OPTIONAL {
-    ?item wdt:P1451 ?motto
-    FILTER(LANG(?motto) = "mul" || LANG(?motto) = "en")
+    ?item wdt:P1451 ?mottoInner
+    FILTER(LANG(?mottoInner) = "mul" || LANG(?mottoInner) = "en")
   }
   OPTIONAL { 
-    ?item wdt:P1680 ?subtitle
-    FILTER(LANG(?subtitle) = "mul" || LANG(?subtitle) = "en")
+    ?item wdt:P1680 ?subtitleInner
+    FILTER(LANG(?subtitleInner) = "mul" || LANG(?subtitleInner) = "en")
   }
   OPTIONAL { ?item wdt:P8972 ?icon }
   OPTIONAL { ?item wdt:P154 ?logo }
   OPTIONAL { ?item wdt:P18 ?img }
   OPTIONAL { ?item wdt:P373 ?common }
   OPTIONAL { ?item wdt:P10 ?video }
-  OPTIONAL { ?item wdt:P856 ?webDef }
+  OPTIONAL { ?item wdt:P856 ?webDefInner }
   OPTIONAL {
     ?item p:P856 ?webStat.
-    ?webStat ps:P856 ?web;
+    ?webStat ps:P856 ?webInner;
       pq:P407 ?webLg.
     ?webLg wdt:P218 ?webLgCode
     FILTER(?webLgCode = "en")
   }
   OPTIONAL {
     ?item p:P1343 ?docDefStat.
-    ?docDefStat pq:P2699 ?docDef
+    ?docDefStat pq:P2699 ?docDefInner
   }
   OPTIONAL {
     ?item p:P973 ?docStat.
-    ?docStat ps:P973 ?doc;
+    ?docStat ps:P973 ?docInner;
       pq:P407 ?docLg.
     ?docLg wdt:P218 ?docLgCode
     FILTER(?docLgCode = "en")
   }
-  OPTIONAL { ?item wdt:P10027 ?forumDef }
+  OPTIONAL { ?item wdt:P10027 ?forumDefInner }
   OPTIONAL {
     ?item p:P10027 ?forumStat.
-    ?forumStat ps:P10027 ?forum;
+    ?forumStat ps:P10027 ?forumInner;
       pq:P407 ?forumLg.
     ?forumLg wdt:P218 ?forumLgCode
     FILTER(?forumLgCode = "en")
@@ -488,7 +488,7 @@ ${Ba}
     }
     BIND(COALESCE(?aEn, ?aMul) AS ?author)
   }
-  OPTIONAL { ?item wdt:P1324 ?sourceCode }
+  OPTIONAL { ?item wdt:P1324 ?sourceCodeInner }
   OPTIONAL {
     ?item wdt:P277 ?plItem.
     OPTIONAL {
@@ -507,34 +507,34 @@ ${Ba}
     OPTIONAL { ?lg wdt:P219 ?lgCode }
     BIND(IF(?lg = wd:Q20923490, "mul", ?lgCode) AS ?languageCode)
   }
-  OPTIONAL { ?item wdt:P11254 ?lgsUrl }
-  OPTIONAL { ?item wdt:P5749 ?asin }
-  OPTIONAL { ?item wdt:P3597 ?fDroid }
-  OPTIONAL { ?item wdt:P3418 ?google }
-  OPTIONAL { ?item wdt:P8940 ?huawei }
-  OPTIONAL { ?item wdt:P3861 ?apple }
-  OPTIONAL { ?item wdt:P5885 ?microsoft }
-  OPTIONAL { ?item wdt:P11478 ?matrix }
-  OPTIONAL { ?item wdt:P4033 ?mastodon }
-  OPTIONAL { ?item wdt:P11947 ?lemmy }
-  OPTIONAL { ?item wdt:P12361 ?bluesky }
-  OPTIONAL { ?item wdt:P1401 ?issues }
+  OPTIONAL { ?item wdt:P11254 ?lgsUrlInner }
+  OPTIONAL { ?item wdt:P5749 ?asinInner }
+  OPTIONAL { ?item wdt:P3597 ?fDroidInner }
+  OPTIONAL { ?item wdt:P3418 ?googleInner }
+  OPTIONAL { ?item wdt:P8940 ?huaweiInner }
+  OPTIONAL { ?item wdt:P3861 ?appleInner }
+  OPTIONAL { ?item wdt:P5885 ?microsoftInner }
+  OPTIONAL { ?item wdt:P11478 ?matrixInner }
+  OPTIONAL { ?item wdt:P4033 ?mastodonInner }
+  OPTIONAL { ?item wdt:P11947 ?lemmyInner }
+  OPTIONAL { ?item wdt:P12361 ?blueskyInner }
+  OPTIONAL { ?item wdt:P1401 ?issuesInner }
   OPTIONAL {
     ?item p:P3789 ?telegStat.
-    ?telegStat ps:P3789 ?telegDef;
+    ?telegStat ps:P3789 ?telegDefInner;
       pq:P3831 wd:Q87410646
   }
   OPTIONAL {
     ?item p:P3789 ?telegStat.
-    ?telegStat ps:P3789 ?teleg;
+    ?telegStat ps:P3789 ?telegInner;
       pq:P3831 wd:Q87410646;
       pq:P407 ?telegLg.
     ?telegLg wdt:P218 ?telegLgCode
     FILTER(?telegLgCode = "en")
   }
-  OPTIONAL { ?item wdt:P3984 ?subreddit }
-  OPTIONAL { ?item wdt:P1613 ?irc }
-  OPTIONAL { ?item wdt:P13631 ?donation }
+  OPTIONAL { ?item wdt:P3984 ?subredditInner }
+  OPTIONAL { ?item wdt:P1613 ?ircInner }
+  OPTIONAL { ?item wdt:P13631 ?donationInner }
   ?item schema:dateModified ?modified
 }
 GROUP BY ?item 
@@ -599,12 +599,12 @@ SELECT DISTINCT
   ?item 
   (GROUP_CONCAT(DISTINCT ?osLabel; SEPARATOR = ";") AS ?os)
   (GROUP_CONCAT(DISTINCT ?platform; SEPARATOR = ";") AS ?platforms)
-  (SAMPLE(?asin) AS ?asin) 
-  (SAMPLE(?google) AS ?google) 
-  (SAMPLE(?huawei) AS ?huawei) 
-  (SAMPLE(?fDroid) AS ?fDroid) 
-  (SAMPLE(?apple) AS ?apple) 
-  (SAMPLE(?microsoft) AS ?microsoft) 
+  (SAMPLE(?asinInner) AS ?asin) 
+  (SAMPLE(?googleInner) AS ?google) 
+  (SAMPLE(?huaweiInner) AS ?huawei) 
+  (SAMPLE(?fDroidInner) AS ?fDroid) 
+  (SAMPLE(?appleInner) AS ?apple) 
+  (SAMPLE(?microsoftInner) AS ?microsoft) 
 WHERE {
 ${Ba}
 
@@ -616,27 +616,27 @@ ${Ba}
     ?item wdt:P400/rdfs:label ?platform
     FILTER((LANG(?platform) = "mul" || LANG(?platform) = "en"))
   }
-  OPTIONAL { ?item wdt:P5749 ?asin. }
-  OPTIONAL { ?item wdt:P3597 ?fDroid. }
-  OPTIONAL { ?item wdt:P3418 ?google. }
-  OPTIONAL { ?item wdt:P8940 ?huawei. }
-  OPTIONAL { ?item wdt:P3861 ?apple. }
-  OPTIONAL { ?item wdt:P5885 ?microsoft. }
+  OPTIONAL { ?item wdt:P5749 ?asinInner. }
+  OPTIONAL { ?item wdt:P3597 ?fDroidInner. }
+  OPTIONAL { ?item wdt:P3418 ?googleInner. }
+  OPTIONAL { ?item wdt:P8940 ?huaweiInner. }
+  OPTIONAL { ?item wdt:P3861 ?appleInner. }
+  OPTIONAL { ?item wdt:P5885 ?microsoftInner. }
 }
 GROUP BY ?item 
 `,`
 SELECT DISTINCT 
   ?item
-  (SAMPLE(?webDef) AS ?webDef)
-  (SAMPLE(?web) AS ?web)
+  (SAMPLE(?webDefInner) AS ?webDef)
+  (SAMPLE(?webInner) AS ?web)
   (MAX(?date) AS ?lastRelease)
 WHERE {
 ${Ba}
 
-  OPTIONAL { ?item wdt:P856 ?webDef. }
+  OPTIONAL { ?item wdt:P856 ?webDefInner. }
   OPTIONAL { 
     ?item p:P856 ?webStat. 
-    ?webStat ps:P856 ?web.
+    ?webStat ps:P856 ?webInner.
     ?webStat pq:P407 ?webLg.
     ?webLg wdt:P218 ?webLgCode 
     FILTER(?webLgCode = "en")
@@ -648,30 +648,25 @@ GROUP BY ?item
 `,`
 SELECT DISTINCT 
   ?item
-  (SAMPLE(?webDef) AS ?webDef)
-  (SAMPLE(?web) AS ?web)
-  (GROUP_CONCAT(?licenseShortName; SEPARATOR = ";") AS ?license)
+  (SAMPLE(?webDefInner) AS ?webDef)
+  (SAMPLE(?webInner) AS ?web)
+  (GROUP_CONCAT(DISTINCT ?licenseShortName; SEPARATOR = ";") AS ?license)
 WHERE
 {
 ${Ba}
 
-      OPTIONAL { ?item wdt:P856 ?webDef. }
-      OPTIONAL { 
-        ?item p:P856 ?webStat. 
-        ?webStat ps:P856 ?web.
-        ?webStat pq:P407 ?webLg.
-        ?webLg wdt:P218 ?webLgCode 
-        FILTER(?webLgCode = "en")
-      }
-          
-      ?item wdt:P275 ?license.
-      ?license wdt:P1813 ?licenseShortName
-    }
-    GROUP BY ?item 
-             ?license
+  OPTIONAL { ?item wdt:P856 ?webDefInner. }
+  OPTIONAL { 
+    ?item p:P856 ?webStat. 
+    ?webStat ps:P856 ?webInner.
+    ?webStat pq:P407 ?webLg.
+    ?webLg wdt:P218 ?webLgCode 
+    FILTER(?webLgCode = "en")
   }
-  
-  OPTIONAL { FILTER(LANG(?licenseShortName) = "mul" || LANG(?licenseShortName) = "en") }
+
+  ?item wdt:P275 ?licenseInner.
+  ?licenseInner wdt:P1813 ?licenseShortName
+  FILTER(LANG(?licenseShortName) = "mul" || LANG(?licenseShortName) = "en")
 }
 GROUP BY ?item`];function z6(t,e){return`
 SELECT DISTINCT ?item ?lg ?${e} 
@@ -708,13 +703,13 @@ ${Ba}
   }
   UNION
   {
-    ?item wdt:P1451 ?motto.
-    BIND(LANG(?motto) AS ?lg)
+    ?item wdt:P1451 ?mottoInner.
+    BIND(LANG(?mottoInner) AS ?lg)
   }
   UNION
   {
-    ?item wdt:P1680 ?subtitle. 
-    BIND(LANG(?subtitle) AS ?lg)
+    ?item wdt:P1680 ?subtitleInner. 
+    BIND(LANG(?subtitleInner) AS ?lg)
   }
 
   OPTIONAL {
@@ -728,13 +723,13 @@ ${Ba}
   }
 
   OPTIONAL {
-    ?item wdt:P1451 ?motto.
-    FILTER(LANG(?motto) = ?lg)
+    ?item wdt:P1451 ?mottoInner.
+    FILTER(LANG(?mottoInner) = ?lg)
   }
 
   OPTIONAL {
-    ?item wdt:P1680 ?subtitle. 
-    FILTER(LANG(?subtitle) = ?lg)
+    ?item wdt:P1680 ?subtitleInner. 
+    FILTER(LANG(?subtitleInner) = ?lg)
   }
 
   ?item schema:dateModified ?modified
