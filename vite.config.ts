@@ -11,13 +11,13 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
-      "@app": path.resolve(__dirname, "./src/app"),
-      "@features": path.resolve(__dirname, "./src/features"),
-      "@components": path.resolve(__dirname, "./src/components"),
-      "@shared": path.resolve(__dirname, "./shared"),
-      "@actions": path.resolve(__dirname, "./actions"),
-      "@lib": path.resolve(__dirname, "./src/lib"),
-      "@hooks": path.resolve(__dirname, "./src/hooks"),
+      "@app": path.resolve(import.meta.dirname, "./src/app"),
+      "@features": path.resolve(import.meta.dirname, "./src/features"),
+      "@components": path.resolve(import.meta.dirname, "./src/components"),
+      "@shared": path.resolve(import.meta.dirname, "./shared"),
+      "@actions": path.resolve(import.meta.dirname, "./actions"),
+      "@lib": path.resolve(import.meta.dirname, "./src/lib"),
+      "@hooks": path.resolve(import.meta.dirname, "./src/hooks"),
     },
   },
 })
