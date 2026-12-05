@@ -77,12 +77,18 @@
 
 <body>
   <header class="bg-white" style="position: sticky; top: 0; z-index: 1;">
-    <a href="/" class="d-flex flex-items-center text-bold"
-       style="padding: 22px 45px; color: black;">
-      <img alt="OSM App Catalog" src="/assets/osm-apps-logo-small.png"
-           style="width: 24px;margin-right: 10px;">
-      OSM App Catalog
-    </a>
+    <div class="d-flex flex-items-center">
+      <a href="/" aria-label="Back to start page" title="Back to start page"
+         style="padding: 22px 0 22px 20px; color: black; font-size: 24px; line-height: 1;">
+        <span aria-hidden="true">←</span>
+      </a>
+      <a href="/" class="d-flex flex-items-center text-bold"
+         style="padding: 22px 20px 22px 12px; color: black;">
+        <img alt="OSM App Catalog" src="/assets/osm-apps-logo-small.png"
+             style="width: 24px;margin-right: 10px;">
+        OSM App Catalog
+      </a>
+    </div>
     <hr class="m-0">
   </header>
   <main class="container-lg px-3 my-5 markdown-body">

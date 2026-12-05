@@ -112,6 +112,11 @@ export function Header() {
   /* Show back button if not on home and if user has navigated */
   const showBackButton =
     !(currentRoute === "home" && !isTechView) && hasPreviousRoute;
+  const showStartPageButton = !showBackButton && currentRoute !== "home";
+  const homeRoute =
+    currentRoute === "home"
+      ? routes.home({ domain: undefined, platforms })
+      : routes.home({ platforms });
 
   return (
     <div className="sticky top-0 left-0 z-10 bg-white">
@@ -127,14 +132,22 @@ export function Header() {
             />
           </Button>
         )}
+        {showStartPageButton && (
+          <Button asChild variant="ghost">
+            <Link
+              to={homeRoute}
+              aria-label={t("nav.backToStart", "Back to start page")}
+            >
+              <HugeiconsIcon
+                className="size-7"
+                icon={ArrowLeft02Icon}
+                strokeWidth={2}
+              />
+            </Link>
+          </Button>
+        )}
         <Button asChild variant="ghost" className="font-semibold">
-          <Link
-            to={
-              currentRoute === "home"
-                ? routes.home({ domain: undefined, platforms })
-                : routes.home({ platforms })
-            }
-          >
+          <Link to={homeRoute}>
             <img
               src="/assets/osm-apps-logo-small.png"
               alt=""
