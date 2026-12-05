@@ -1,7 +1,7 @@
 import { toValues } from "@shared/utils/string";
 import { App } from "@shared/data/App";
 import { convertToHttps, newUrl } from "@shared/utils/url";
-import { getJson } from "@shared/utils/jsonRequest";
+import { postJson } from "@shared/utils/jsonRequest";
 import { getPlatformDisplay } from "@actions/lib/getPlatformDisplay";
 import {
   isFreeAndOpenSourceLicense,
@@ -183,12 +183,12 @@ export function transform(result: any) {
 export async function request(query: string) {
   const base = "https://query-next.wikidata.org/sparql";
 
-  const params: any = {};
+  const cleanedQuery = query
+    .replace(/\s*#.*$/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
-  params["query"] = query.replace(/\s*#.*$/gm, "").replace(/( |\n)+/g, " ");
-  params["format"] = "json";
-
-  return await getJson(base, params);
+  return await postJson(base, { query: cleanedQuery });
 }
 
 const Filter = `
