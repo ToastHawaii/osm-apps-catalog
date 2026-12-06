@@ -315,6 +315,7 @@
   "score.learnMore": "Mehr erfahren",
   "score.result": "{{description}} ({{points}} Punkte)",
   "score.title": "Open Community Score",
+  "score.criteriaTitle": "Bewertungskriterien",
   "score.total": "Insgesamt: {{total}} von 10 Punkten",
   "select.search.noResults": "Kein Resultat",
   "select.search.placeholder": "Suche",

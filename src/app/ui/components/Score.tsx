@@ -10,6 +10,8 @@ import {
 import { useRoute } from "@hooks/useRoute";
 import { Button } from "@components/ui/button";
 import { cn } from "@lib/utils";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { CheckmarkSquare03Icon, SquareIcon } from "@hugeicons/core-free-icons";
 
 function Category({
   category,
@@ -38,13 +40,24 @@ function Category({
         {t(`score.category.${category}.title`)}
       </h4>
       {!!text && <p className="mb-1 text-muted-foreground">{text}</p>}
-      <ul className="ms-5 list-disc">
+      <ul className="space-y-1">
         {details.map((d) => (
-          <li key={d.translationKey}>
-            {t("score.result", {
-              description: t(`score.criteria.${d.translationKey}`),
-              points: d.points,
-            })}
+          <li key={d.translationKey} className="flex items-center gap-2">
+            <HugeiconsIcon
+              icon={d.fulfilled ? CheckmarkSquare03Icon : SquareIcon}
+              strokeWidth={2}
+              size={20}
+              className={cn(
+                "mt-0.5 shrink-0",
+                d.fulfilled ? "text-green-600" : "text-muted-foreground",
+              )}
+            />
+            <span>
+              {t("score.result", {
+                description: t(`score.criteria.${d.translationKey}`),
+                points: d.points,
+              })}
+            </span>
           </li>
         ))}
       </ul>
@@ -99,9 +112,6 @@ export function Score({
     (s) => s.name === "Software" || s.name === "Layer" || s.name === "Wikidata",
   );
 
-  const fulfilled = score.details.filter((d) => d.fulfilled);
-  const notFulfilled = score.details.filter((d) => !d.fulfilled);
-
   return (
     <div>
       <Popover>
@@ -145,33 +155,29 @@ export function Score({
               <p className="mb-3">{t("score.hint.libre", { app: app.name })}</p>
             )}
 
-            {notFulfilled.length > 0 && (
-              <>
-                <h5 className="mb-3 text-lg font-semibold">
-                  {t("score.actionsRequired")}
-                </h5>
-                <Category
-                  category="osmParticipation"
-                  details={notFulfilled}
-                  text={t("score.category.osmParticipation.hint")}
-                />
-                <Category
-                  category="developmentParticipation"
-                  details={notFulfilled}
-                  text={t("score.category.developmentParticipation.hint")}
-                />
-                <Category
-                  category="availabilityAccessibility"
-                  details={notFulfilled}
-                  text={t("score.category.availabilityAccessibility.hint")}
-                />
-                <Category
-                  category="communityChannelsDocumentation"
-                  details={notFulfilled}
-                  text={t("score.category.communityChannelsDocumentation.hint")}
-                />
-              </>
-            )}
+            <h5 className="mt-4 text-lg font-semibold">
+              {t("score.criteriaTitle")}
+            </h5>
+            <Category
+              category="osmParticipation"
+              details={score.details}
+              text={t("score.category.osmParticipation.hint")}
+            />
+            <Category
+              category="developmentParticipation"
+              details={score.details}
+              text={t("score.category.developmentParticipation.hint")}
+            />
+            <Category
+              category="availabilityAccessibility"
+              details={score.details}
+              text={t("score.category.availabilityAccessibility.hint")}
+            />
+            <Category
+              category="communityChannelsDocumentation"
+              details={score.details}
+              text={t("score.category.communityChannelsDocumentation.hint")}
+            />
 
             <Button asChild>
               <a className="my-6 block" href={routes.docs.score()}>
@@ -186,27 +192,6 @@ export function Score({
                 ),
               })}
             </p>
-
-            {fulfilled.length > 0 && (
-              <>
-                <h5 className="mb-3 text-lg font-semibold">
-                  {t("score.fulfilled")}
-                </h5>
-                <Category category="osmParticipation" details={fulfilled} />
-                <Category
-                  category="developmentParticipation"
-                  details={fulfilled}
-                />
-                <Category
-                  category="availabilityAccessibility"
-                  details={fulfilled}
-                />
-                <Category
-                  category="communityChannelsDocumentation"
-                  details={fulfilled}
-                />
-              </>
-            )}
           </div>
         </PopoverContent>
       </Popover>
