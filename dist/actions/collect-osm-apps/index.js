@@ -379,6 +379,8 @@ export const ngramsData = {
   }
   # discontinuation date | abolished | end time
   FILTER NOT EXISTS { ?item wdt:P2669|wdt:P576|wdt:P582 ?x }
+  # abandonware
+  FILTER NOT EXISTS { ?item wdt:P31 wd:Q281039 }
 `,CX=[`
 SELECT DISTINCT 
   ?item ?itemLabel 
