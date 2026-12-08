@@ -325,6 +325,7 @@
   "score.criteria.tenLanguages": "legalább 10 nyelven álljon rendelkezésre",
   "score.criteria.translationContributions": "közre lehessen működni a fordításban",
   "score.criteria.worldwideData": "terjedjen ki az egész világ térképadataira",
+  "score.criteriaTitle": "Értékelési szempontok",
   "score.fulfilled": "Teljesült",
   "score.hint.below2": "Lehet, hogy még nem tudunk eleget a(z) {{app}} alkalmazásról. Segítenél-e a dokumentáció kiegészítésében? Az alábbiakban megtudhatod, hogyan.",
   "score.hint.below4AndNoneWikiEntry": "Lehet, hogy még nem tudunk eleget a(z) {{app}} alkalmazásról. Segítenél-e a dokumentáció kiegészítésében? Az általános alkalmazásokhoz hozz létre egy elemet a Wikidatán, az OpenStreetMap-közösség számára releváns alkalmazásokhoz pedig egy oldalt az OpenStreetMap-wikin. Az alábbiakban megtudhatod, hogyan teheted ezt meg.",
