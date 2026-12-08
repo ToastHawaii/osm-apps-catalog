@@ -329,7 +329,7 @@
   },
   "price": {
     "label": "Ár",
-    "description": "Költségek, ha tulajdonosi. Ha az ár üres, akkor az alkalmazás ingyenes."
+    "description": "Költségek vagy árazási modell."
   },
   "web": {
     "label": "Webcím"
@@ -363,10 +363,14 @@
   },
   "coverage": {
     "label": "Lefedés",
-    "description": "Az alkalmazás lefedettsége vagy célrégiója. Formázás: „földrész, ország, régió, …”. Globális használat esetén „Worldwide” vagy hagyd üresen."
+    "description": "Az alkalmazás lefedettsége vagy célrégiója. Formázás: „földrész, ország, régió, …”. Globális használat esetén „Worldwide”."
   },
   "obtainiumLink": {
     "label": "Obtainium frissítési link",
     "description": "Link az Obtainium frissítési információkhoz"
+  },
+  "taginfo": {
+    "description": "A projekt neve itt: taginfo.openstreetmap.org",
+    "label": "TagInfo projektnév"
   }
 }
