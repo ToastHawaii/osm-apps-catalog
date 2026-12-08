@@ -17,7 +17,7 @@
   },
   "price": {
     "label": "Hind",
-    "description": "Kui on suletud tarkvaraga tegemist, siis hind. Kui hind on puudu, siis on tasuta."
+    "description": "Kulud või hinnalahendus."
   },
   "web": {
     "label": "Veebiaadress"
@@ -67,7 +67,7 @@
   },
   "coverage": {
     "label": "Katvus",
-    "description": "Rakenduse kasutatavuspiirkonnad maailmas. Vorming: „Maailmajagu, riik, piirkond,...“. Üleilmse kasutuse jaoks sisesta „Worldwide“ või jäta tühjaks."
+    "description": "Rakenduse kasutatavuspiirkonnad maailmas. Vorming: „Maailmajagu, riik, piirkond,...“. Üleilmse kasutuse jaoks sisesta „Worldwide“."
   },
   "code": {
     "label": "Lähtekood",
@@ -368,5 +368,9 @@
   "explorerMode": {
     "label": "Avastamisrežiim",
     "description": "[Hõlbustus] Kas rakendusel on avastamisrežiim (saad interaktiivselt teada objektide lähedusest)?"
+  },
+  "taginfo": {
+    "label": "Projekti nimi TagInfo andmebaasis",
+    "description": "Projekti nimi teenuses taginfo.openstreetmap.org"
   }
 }
