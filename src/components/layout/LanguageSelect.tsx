@@ -130,7 +130,7 @@ export function LanguageSelect() {
           i18n.changeLanguage(lng);
         }}
       >
-        <SelectTrigger>
+        <SelectTrigger aria-label={t("footer.languageSelectAriaLabel")}>
           <SelectValue placeholder={t("footer.languagePlaceholder")} />
         </SelectTrigger>
         <SelectContent>
