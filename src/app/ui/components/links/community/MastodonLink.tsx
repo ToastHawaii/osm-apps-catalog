@@ -26,7 +26,7 @@ export function MastodonLink({ app }: { app: App }) {
       title={t("app.community.mastodon")}
       data-goatcounter-click="/app/community"
       data-goatcounter-title="Follows a community link of an app."
-      data-goatcounter-referrer={`/app/${app.id}`}
+      data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
     >
       <HugeiconsIcon
         icon={MastodonIcon}

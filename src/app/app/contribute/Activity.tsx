@@ -51,7 +51,7 @@ export function Activity(
         goatcounter?: {
           click: string;
           title: string;
-          appId: string;
+          appId: number;
         };
       }
     | {
@@ -102,7 +102,7 @@ export function Activity(
               ? {
                   "data-goatcounter-click": props.goatcounter.click,
                   "data-goatcounter-title": props.goatcounter.title,
-                  "data-goatcounter-referrer": `/app/${props.goatcounter.appId}`,
+                  "data-goatcounter-referrer": `https://osm-apps.org/app/${props.goatcounter.appId}`,
                 }
               : {})}
           >

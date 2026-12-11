@@ -27,7 +27,7 @@ export function GooglePlayLink({ app }: { app: App }) {
       title={t("app.install.googlePlay")}
       data-goatcounter-click={`/app/download${contribute(app) ? "?category=edit" : ""}`}
       data-goatcounter-title="Goes to a download page of an app."
-      data-goatcounter-referrer={`/app/${app.id}`}
+      data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
     >
       <HugeiconsIcon
         icon={PlayStoreIcon}

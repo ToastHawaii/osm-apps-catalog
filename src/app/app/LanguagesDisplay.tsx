@@ -78,7 +78,7 @@ function TranslationContribute({
           href={languagesUrl}
           data-goatcounter-click="/app/translation-contribution"
           data-goatcounter-title="Goes to the translation contribution page of an app."
-          data-goatcounter-referrer={`/app/${appId}`}
+          data-goatcounter-referrer={`https://osm-apps.org/app/${appId}`}
         >
           <WeblateBadge url={languagesUrl} />
         </a>
@@ -88,7 +88,7 @@ function TranslationContribute({
           href={languagesUrl}
           data-goatcounter-click="/app/translation-contribution"
           data-goatcounter-title="Goes to the translation contribution page of an app."
-          data-goatcounter-referrer={`/app/${appId}`}
+          data-goatcounter-referrer={`https://osm-apps.org/app/${appId}`}
           icon
         >
           {!userLanguage && equalsIgnoreCase(userLanguage, "en")

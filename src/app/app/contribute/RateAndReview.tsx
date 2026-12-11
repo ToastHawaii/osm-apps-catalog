@@ -30,6 +30,7 @@ export function RateAndReview({ app }: { app: App }) {
     goatcounter?: {
       click: string;
       title: string;
+      appId: number;
     };
   }[] = [];
 
@@ -108,6 +109,7 @@ export function RateAndReview({ app }: { app: App }) {
     link.goatcounter = {
       click: "/app/rate",
       title: "Follows a rate and review link of an app.",
+      appId: app.id,
     };
   });
 

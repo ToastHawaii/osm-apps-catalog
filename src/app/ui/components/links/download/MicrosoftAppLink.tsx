@@ -27,7 +27,7 @@ export function MicrosoftAppLink({ app }: { app: App }) {
       title={t("app.install.microsoftApp")}
       data-goatcounter-click={`/app/download${contribute(app) ? "?category=edit" : ""}`}
       data-goatcounter-title="Goes to a download page of an app."
-      data-goatcounter-referrer={`/app/${app.id}`}
+      data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
     >
       <HugeiconsIcon
         icon={MicrosoftIcon}

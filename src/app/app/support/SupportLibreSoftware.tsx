@@ -32,10 +32,9 @@ export function SupportLibreSoftware({ app }: { app: App }) {
             size="icon-sm"
             onClick={hideSupportPanel}
             aria-label={t("close")}
-
             data-goatcounter-click="/app?hideSupportPanel=1"
             data-goatcounter-title='Click on "Hide support panel"'
-            data-goatcounter-referrer={`/app/${app.id}`}
+            data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
           >
             <HugeiconsIcon strokeWidth={2} icon={Cancel01Icon} />
           </Button>

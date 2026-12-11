@@ -33,10 +33,9 @@ export function SupportOpenStreetMap({ app }: { app: App }) {
             size="icon-sm"
             onClick={hideSupportPanel}
             aria-label={t("close")}
-
             data-goatcounter-click="/app?hideSupportPanel=1"
             data-goatcounter-title='Click on "Hide support panel"'
-            data-goatcounter-referrer={`/app/${app.id}`}
+            data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
           >
             <HugeiconsIcon strokeWidth={2} icon={Cancel01Icon} />
           </Button>
@@ -51,7 +50,7 @@ export function SupportOpenStreetMap({ app }: { app: App }) {
             href="https://wiki.openstreetmap.org/wiki/How_to_contribute"
             data-goatcounter-click="/osm/contribute"
             data-goatcounter-title="Goes to OpenStreetMap how to contribute page."
-            data-goatcounter-referrer={`/app/${app.id}`}
+            data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
             icon
           >
             {t("app.contribute.osm.spendTime")}
@@ -62,7 +61,7 @@ export function SupportOpenStreetMap({ app }: { app: App }) {
             href="https://supporting.openstreetmap.org/donate/"
             data-goatcounter-click="/osm/donate"
             data-goatcounter-title="Goes to OpenStreetMap donate page."
-            data-goatcounter-referrer={`/app/${app.id}`}
+            data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
             icon
           >
             {t("app.contribute.osm.spendMoney")}

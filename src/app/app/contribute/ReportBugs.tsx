@@ -19,6 +19,7 @@ export function ReportBugs({ app }: { app: App }) {
       goatcounter={{
         click: "/app/report-bug",
         title: "Starts report a bug of an app.",
+        appId: app.id,
       }}
     />
   );

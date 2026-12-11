@@ -66,7 +66,7 @@ export function ActivityDropdownItem(link: Link) {
               ? {
                   "data-goatcounter-click": link.goatcounter.click,
                   "data-goatcounter-title": link.goatcounter.title,
-                  "data-goatcounter-referrer": `/app/${link.goatcounter.appId}`,
+                  "data-goatcounter-referrer": `https://osm-apps.org/app/${link.goatcounter.appId}`,
                 }
               : {})}
           >

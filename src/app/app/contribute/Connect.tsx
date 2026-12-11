@@ -34,6 +34,7 @@ export function Connect({ app }: { app: App }) {
     goatcounter?: {
       click: string;
       title: string;
+      appId: number;
     };
   }[] = [];
 
@@ -136,6 +137,7 @@ export function Connect({ app }: { app: App }) {
     link.goatcounter = {
       click: "/app/community",
       title: "Follows a community link of an app.",
+      appId: app.id,
     };
   });
 

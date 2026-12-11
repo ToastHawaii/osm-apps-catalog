@@ -202,7 +202,7 @@ export function Compare({
                       icon
                       data-goatcounter-click="/app/more"
                       data-goatcounter-title="Goes to the learn more page of an app."
-                      data-goatcounter-referrer={`/app/${app.id}`}
+                      data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
                     >
                       {t("app.learnMore", {
                         website: newUrl(app.documentation).host,
@@ -296,7 +296,7 @@ export function Compare({
                     href={app.languagesUrl}
                     data-goatcounter-click="/app/translation-contribution"
                     data-goatcounter-title="Goes to the translation contribution page of an app."
-                    data-goatcounter-referrer={`/app/${app.id}`}
+                    data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
                     icon
                   >
                     {app.languages.length > 0 ? (
@@ -495,7 +495,7 @@ export function Compare({
                   href={app.sourceCode}
                   data-goatcounter-click="/app/source-code"
                   data-goatcounter-title="Goes to source code of an app."
-                  data-goatcounter-referrer={`/app/${app.id}`}
+                  data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}
                 >
                   <HugeiconsIcon icon={SourceCodeIcon} strokeWidth={2} />
                 </ExternalLink>
