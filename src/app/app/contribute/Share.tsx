@@ -97,6 +97,7 @@ export function Share({ app }: { app: App }) {
     link.goatcounter = {
       click: "/app/share",
       title: "Starts sharing an app",
+      appId: app.id,
     };
   });
 

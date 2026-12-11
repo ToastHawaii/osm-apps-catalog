@@ -27,7 +27,7 @@ export function AsinLink({ app }: { app: App }) {
       title={t("app.install.asin")}
       data-goatcounter-click={`/app/download${contribute(app) ? "?category=edit" : ""}`}
       data-goatcounter-title="Goes to a download page of an app."
-      data-goatcounter-referrer="https://osm-apps.org/"
+      data-goatcounter-referrer={`/app/${app.id}`}
     >
       <HugeiconsIcon
         icon={AmazonIcon}

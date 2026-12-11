@@ -60,9 +60,11 @@ function WeblateBadge({ url }: { url: string }) {
 function TranslationContribute({
   languagesUrl,
   userLanguage,
+  appId,
 }: {
   languagesUrl: string;
   userLanguage: string;
+  appId: number;
 }) {
   const { t } = useTranslation();
 
@@ -76,7 +78,7 @@ function TranslationContribute({
           href={languagesUrl}
           data-goatcounter-click="/app/translation-contribution"
           data-goatcounter-title="Goes to the translation contribution page of an app."
-          data-goatcounter-referrer="https://osm-apps.org/"
+          data-goatcounter-referrer={`/app/${appId}`}
         >
           <WeblateBadge url={languagesUrl} />
         </a>
@@ -86,7 +88,7 @@ function TranslationContribute({
           href={languagesUrl}
           data-goatcounter-click="/app/translation-contribution"
           data-goatcounter-title="Goes to the translation contribution page of an app."
-          data-goatcounter-referrer="https://osm-apps.org/"
+          data-goatcounter-referrer={`/app/${appId}`}
           icon
         >
           {!userLanguage && equalsIgnoreCase(userLanguage, "en")
@@ -148,6 +150,7 @@ export function LanguageDisplay({ app }: { app: App }) {
             <TranslationContribute
               languagesUrl={app.languagesUrl}
               userLanguage={userLanguages[0]}
+              appId={app.id}
             />
           </>
         )}
@@ -181,6 +184,7 @@ export function LanguageDisplay({ app }: { app: App }) {
           <TranslationContribute
             languagesUrl={app.languagesUrl}
             userLanguage={userLanguages[0]}
+            appId={app.id}
           />
         )}
       </PopoverContent>

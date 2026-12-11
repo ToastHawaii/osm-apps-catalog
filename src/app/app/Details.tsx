@@ -197,7 +197,7 @@ export function Details({ app }: { app: App }) {
                     icon
                     data-goatcounter-click="/app/more"
                     data-goatcounter-title="Goes to the learn more page of an app."
-                    data-goatcounter-referrer="https://osm-apps.org/"
+                    data-goatcounter-referrer={`/app/${app.id}`}
                   >
                     {t("app.learnMore", {
                       website: newUrl(app.documentation).host,
