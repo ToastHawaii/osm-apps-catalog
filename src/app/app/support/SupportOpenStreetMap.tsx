@@ -47,7 +47,7 @@ export function SupportOpenStreetMap({ app }: { app: App }) {
       <CardFooter className="flex-wrap gap-3">
         <Button size="xs" asChild>
           <ExternalLink
-            href="https://wiki.openstreetmap.org/wiki/How_to_contribute"
+            href="https://wiki.openstreetmap.org/wiki/Beginners'_guide"
             data-goatcounter-click="/osm/contribute"
             data-goatcounter-title="Goes to OpenStreetMap how to contribute page."
             data-goatcounter-referrer={`https://osm-apps.org/app/${app.id}`}

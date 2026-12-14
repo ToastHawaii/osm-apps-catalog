@@ -56,4 +56,4 @@ You can find other ways to contact me on [my OpenStreetMap Wiki user page](https
 ---
 
 - Become part of the [OSM community](https://resultmaps.neis-one.org/oooc?layers=B&zoom=5&lat=47.6215&lon=7.5816&contributors=TTTTTT) ([Learn your etiquette](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Join a local group](https://usergroups.openstreetmap.de/), [meet at an event](https://osmcal.org/) & [chat](https://community.osm.be/)
-- [Contribute to OpenStreetMap](https://wiki.openstreetmap.org/wiki/How_to_contribute)
+- [Contribute to OpenStreetMap](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
