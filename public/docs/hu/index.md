@@ -32,5 +32,5 @@ Az OpenStreetMap és az OSM az OpenStreetMap Foundation védjegye, és az ő eng
 ---
 
 - Légy részese az [OSM közösségének](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Tanuld meg a viselkedési normákat](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [csatlakozz egy helyi csoporthoz](https://usergroups.openstreetmap.de/), [találkozz a többiekkel](https://osmcal.org/) vagy [csetelj velük](https://community.osm.be/)
-- Az [OpenStreetMap szerkesztése](https://wiki.openstreetmap.org/wiki/How_to_contribute)
+- Az [OpenStreetMap szerkesztése](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
 - [Rólam](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)

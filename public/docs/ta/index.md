@@ -32,5 +32,5 @@ In December 2025, the **OpenStreetMap foundation** funded the development of [Re
 ---
 
 - Become part of the [OSM community](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Learn your etiquette](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Join a local group](https://usergroups.openstreetmap.de/), [meet at an event](https://osmcal.org/) & [chat](https://community.osm.be/)
-- [OpenStreetMap க்கு பங்களிப்பு](https://wiki.openstreetmap.org/wiki/How_to_contribute)
+- [OpenStreetMap க்கு பங்களிப்பு](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
 - [என்னைப் பற்றி](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)
