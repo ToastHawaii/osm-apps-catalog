@@ -1,13 +1,13 @@
 ---
-title: "About"
-description: "這不只一款，而是有上千個"
+title: "關於"
+description: "這不只一款，而是有上千個。"
 ---
 
 # 關於 OSM Apps 目錄
 
 _ 這不只一款，而是有上千個_
 
-This catalog shows apps and services that use OpenStreetMap data. It is updated every day. The apps are rated and sorted by the [Open Community Score](/docs/score).
+這份目標顯示使用開放街圖資料的 apps 與服務，每日更新，由 [Open Community Score](/docs/score) 來評分與排序。
 
 從[開放街圖 Wiki](https://wiki.openstreetmap.org/wiki/Wiki)、[Wikidata](https://www.wikidata.org/wiki/Wikidata:Introduction),、[GitHub](https://en.wikipedia.org/wiki/GitHub) 以及 [Taginfo project list](https://wiki.openstreetmap.org/wiki/Taginfo/Projects)整合的 metadata。
 
