@@ -32,5 +32,5 @@ OpenStreetMap a OSM je ochranná známka nadace OpenStreetMap Foundation a je po
 ---
 
 - Staňte se součástí [OSM komunity](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Více informací o vaší etiketě](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Připojte se k místní skupině](https://usergroups.openstreetmap.de/), [jděte na akci](https://osmcal.org/) & [chatujte](https://community.osm.be/)
-- [Přispějte do OpenStreetMap](https://wiki.openstreetmap.org/wiki/How_to_contribute)
+- [Přispějte do OpenStreetMap](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
 - [O mně](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)

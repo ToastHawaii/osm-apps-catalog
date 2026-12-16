@@ -32,5 +32,5 @@ OpenStreetMap und OSM sind Markenzeichen der OpenStreetMap Foundation und werden
 ---
 
 - Werde Teil der [OSM-Community](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Lerne die Verhaltensregeln kennen](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Tritt einer lokalen Gruppe bei](https://usergroups.openstreetmap.de/), [triff dich mit anderen an einer Veranstaltung](https://osmcal.org/) & [chatte](https://community.osm.be/)
-- [Zu OpenStreetMap beitragen](https://wiki.openstreetmap.org/wiki/How_to_contribute)
+- [Zu OpenStreetMap beitragen](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
 - [Über mich](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)

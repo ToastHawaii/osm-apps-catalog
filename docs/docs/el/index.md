@@ -32,5 +32,5 @@ _Δεν υπάρχει μόνο μία εφαρμογή, υπάρχουν χιλ
 ---
 
 - Γίνετε μέλος της [κοινότητας OSM](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Μάθετε τις οδηγίες εθιμοτυπίας](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Μπείτε σε μια τοπική ομάδα](https://usergroups.openstreetmap.de/), [συναντηθείτε](https://osmcal.org/) & [συνομιλήστε](https://community.osm.be/)
-- [Συνεισφέρετε στο OpenStreetMap](https://wiki.openstreetmap.org/wiki/How_to_contribute)
+- [Συνεισφέρετε στο OpenStreetMap](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
 - [Σχετικά με εμένα](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)
