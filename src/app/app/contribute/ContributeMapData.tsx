@@ -19,6 +19,7 @@ export function ContributeMapData({ app }: { app: App }) {
       goatcounter={{
         click: "/osm/contribute-map-data",
         title: "Goes to OpenStreetMap contribute map data page.",
+        appId: app.id,
       }}
     />
   );

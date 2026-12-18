@@ -19,6 +19,7 @@ export function ContributeCode({ app }: { app: App }) {
       goatcounter={{
         click: "/app/source-code",
         title: "Goes to source code of an app.",
+        appId: app.id,
       }}
     />
   );

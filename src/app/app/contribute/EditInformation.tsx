@@ -121,6 +121,7 @@ export function EditInformation({ app }: { app: App }) {
       goatcounter={{
         click: "/app/edit",
         title: "Goes to wiki page of an app to start edit.",
+        appId: app.id,
       }}
     />
   );

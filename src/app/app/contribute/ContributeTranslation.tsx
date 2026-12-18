@@ -21,6 +21,7 @@ export function ContributeTranslation({ app }: { app: App }) {
       goatcounter={{
         click: "app/translation-contribution",
         title: "Goes to the translation contribution page of an app.",
+        appId: app.id,
       }}
     />
   );
