@@ -5,44 +5,46 @@ description: "Datenschutzerklärung zur Erläuterung der Datenerhebung und -vera
 
 # Datenschutzerklärung
 
-The OSM Apps Catalog does not store personal data itself. However, third-party
-services used for hosting, usage analytics, and feedback may process certain
-information, as described below.
+Der OSM Apps Catalog speichert selbst keine personenbezogenen Daten. Für
+Hosting, Nutzungsanalyse und Feedback eingesetzte Drittanbieterdienste können
+jedoch bestimmte Informationen verarbeiten, wie unten beschrieben.
 
-## Usage Analytics
+## Nutzungsanalyse
 
-The project uses [GoatCounter](https://www.goatcounter.com/), a privacy-friendly
-analytics service, to collect usage statistics.
+Das Projekt verwendet [GoatCounter](https://www.goatcounter.com/), einen
+datenschutzfreundlichen Analysedienst, um Nutzungsstatistiken zu erfassen.
 
-You can view the collected statistics in the [OSM Apps Catalog usage
-statistics](https://osm-apps.goatcounter.com/?hl-period=month&group=day).
+Die erfassten Statistiken kannst du in den [Nutzungsstatistiken des OSM Apps
+Catalog](https://osm-apps.goatcounter.com/?hl-period=month&group=day) einsehen.
 
-## Browser-Side Processing
+## Verarbeitung im Browser
 
-Some browser information, such as language and platform, may be processed
-locally to improve the user experience. This information is not stored by the
-project or transmitted to external servers for this purpose.
+Einige Browserinformationen wie Sprache und Plattform können lokal verarbeitet
+werden, um die Benutzerfreundlichkeit zu verbessern. Diese Informationen werden
+vom Projekt weder gespeichert noch zu diesem Zweck an externe Server übertragen.
 
 ## Hosting
 
-The website is hosted on GitHub Pages. According to [GitHub's
-documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection),
-GitHub logs visitors' IP addresses for security purposes.
+Die Website wird auf GitHub Pages gehostet. Laut der [Dokumentation von
+GitHub](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)
+protokolliert GitHub aus Sicherheitsgründen die IP-Adressen der Besucher.
 
-For more information, see the [GitHub Privacy
-Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+Weitere Informationen findest du in der [Datenschutzerklärung von
+GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Feedback
 
-The project uses Formbricks Cloud to collect feedback through the "Give
-Feedback" feature.
+Das Projekt verwendet Formbricks Cloud, um über die Funktion „Feedback geben“
+Rückmeldungen zu sammeln.
 
-Survey responses are collected without storing respondents' IP addresses,
-country information, or device data. Providing an email address is optional and
-allows the project maintainer to respond to feedback.
+Umfrageantworten werden erfasst, ohne die IP-Adressen, Länderinformationen oder
+Gerätedaten der Teilnehmenden zu speichern. Die Angabe einer E-Mail-Adresse ist
+freiwillig und ermöglicht es dem Betreuer des Projekts, auf das Feedback zu
+antworten.
 
-The maintainer deletes feedback after reviewing it. Deleted responses are
-permanently removed from Formbricks' backups within 90 days.
+Der Betreuer löscht Feedback, nachdem er es geprüft hat. Gelöschte Antworten
+werden innerhalb von 90 Tagen endgültig aus den Backups von Formbricks entfernt.
 
-For more information about how the survey provider processes data, see the
-[Formbricks Privacy Policy](https://formbricks.com/privacy-policy).
+Weitere Informationen dazu, wie der Umfrageanbieter Daten verarbeitet, findest
+du in der [Datenschutzerklärung von
+Formbricks](https://formbricks.com/privacy-policy).
