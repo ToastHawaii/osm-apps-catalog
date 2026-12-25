@@ -56,7 +56,7 @@
     "label": "Framework",
     "description": "List of frameworks used."
   },
-  "version": { "label": "Version", "description": "Latest version" },
+  "version": { "label": "Version", "description": "Latest stable version" },
   "date": { "label": "Release date", "description": "Latest release date" },
   "asin": {
     "label": "Amazon Identification",
@@ -100,11 +100,11 @@
   },
   "map": {
     "label": "Display map",
-    "description": "[Map display] Can it show a map?"
+    "description": "[Map display] Can it show a OSM map?"
   },
   "mapData": {
     "label": "Map data",
-    "description": "[Map display] Maps drawn using pre-calculated/rasterized images (raster) or \"on the fly\" (vector)?"
+    "description": "[Map display] Maps drawn using pre-calculated/rasterized images (raster) or is it done \"on the fly\" (vector)?"
   },
   "datasource": {
     "label": "Source",
