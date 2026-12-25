@@ -537,46 +537,33 @@ SELECT DISTINCT
   ?desc 
   ?modified
 WHERE {
-${Filter}
-
+  # The Filter is repeated in each UNION branch because QLever
+  # evaluates UNION branches independently
+  # without the outer ?item binding. Values for one language can be spread
+  # over multiple rows (one per property); they are merged per language
+  # and Wikidata ID in loadAppsFromWikidata.
   {
+    ${Filter}
     ?item rdfs:label ?itemLabel.
     BIND(LANG(?itemLabel) AS ?lg)
   }
   UNION
   {
+    ${Filter}
     ?item schema:description ?desc.
     BIND(LANG(?desc) AS ?lg)
   }
   UNION
   {
+    ${Filter}
     ?item wdt:P1451 ?mottoInner.
     BIND(LANG(?mottoInner) AS ?lg)
   }
   UNION
   {
-    ?item wdt:P1680 ?subtitleInner. 
+    ${Filter}
+    ?item wdt:P1680 ?subtitleInner.
     BIND(LANG(?subtitleInner) AS ?lg)
-  }
-
-  OPTIONAL {
-    ?item rdfs:label ?itemLabel.
-    FILTER(LANG(?itemLabel) = ?lg)
-  }
-
-  OPTIONAL {
-    ?item schema:description ?desc.
-    FILTER(LANG(?desc) = ?lg)
-  }
-
-  OPTIONAL {
-    ?item wdt:P1451 ?mottoInner.
-    FILTER(LANG(?mottoInner) = ?lg)
-  }
-
-  OPTIONAL {
-    ?item wdt:P1680 ?subtitleInner. 
-    FILTER(LANG(?subtitleInner) = ?lg)
   }
 
   ?item schema:dateModified ?modified
