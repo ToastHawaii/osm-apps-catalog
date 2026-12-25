@@ -189,3 +189,13 @@ export function shorterThenLength(s1: string, s2: string, length: number) {
 
   return minText(s1, s2);
 }
+
+/** Escapes a plain text value so it can be safely embedded into HTML */
+export function escapeHtml(text: string) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#x27;");
+}

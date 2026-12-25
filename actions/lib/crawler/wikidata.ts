@@ -1,4 +1,5 @@
 import { toValues } from "@shared/utils/string";
+import { plainText } from "@shared/utils/plainText";
 import { App } from "@shared/data/App";
 import { convertToHttps, newUrl } from "@shared/utils/url";
 import { postJson } from "@shared/utils/jsonRequest";
@@ -71,8 +72,8 @@ export function transform(result: any) {
   return {
     name: result.itemLabel?.value || "",
     lastRelease: (result.lastRelease?.value || "").split("T")[0] || "",
-    subtitle: result.motto?.value || result.subtitle?.value || "",
-    description: result.desc?.value || "",
+    subtitle: plainText(result.motto?.value || result.subtitle?.value || ""),
+    description: plainText(result.desc?.value || ""),
     images: (result.imgs?.value || "")
       .split(";")
       .filter((v: any) => v)
@@ -94,11 +95,13 @@ export function transform(result: any) {
         ? newUrl(result.web?.value || result.webDef?.value).toString()
         : "",
     documentation: result.doc?.value || result.docDef?.value || "",
-    author: result.authors?.value || "",
+    author: plainText(result.authors?.value || ""),
     libre:
       isFreeAndOpenSourceSoftware(result.types?.value) ||
       isFreeAndOpenSourceLicense(result.license?.value),
-    license: (result.license?.value || "").split(";").filter((v: any) => v),
+    license: plainText(result.license?.value || "")
+      .split(";")
+      .filter((v: any) => v),
     sourceCode: result.sourceCode?.value || "",
     programmingLanguages: (result.progLgs?.value || "")
       .split(";")

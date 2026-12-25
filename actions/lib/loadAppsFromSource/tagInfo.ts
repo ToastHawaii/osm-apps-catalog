@@ -1,5 +1,6 @@
 import { getJson } from "@shared/utils/jsonRequest";
 import { toUrl } from "@shared/utils/url";
+import { plainText } from "@shared/utils/plainText";
 
 interface ApiResult {
   /** URL of the request. */
@@ -52,7 +53,7 @@ export async function loadAppsFromTagInfoProjects() {
             lastChange: projectObjects.data_until,
           },
         ],
-        description: obj.description,
+        description: plainText(obj.description),
         genre: [],
         topics: [],
         languages: [],

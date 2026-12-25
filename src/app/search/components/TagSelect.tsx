@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import SlimSelect from "./SlimSelect";
 import { App } from "@shared/data/App";
 import { chain, difference, isEqual } from "lodash";
+import { escapeHtml } from "@shared/utils/string";
 import { TagDefinitions } from "@shared/lib/TagDefinitions";
 
 export function TagSelect({
@@ -25,19 +26,20 @@ export function TagSelect({
     .map((g) => ({ key: g[0], count: g.length }))
     .sortBy((g) => TagDefinitions.findIndex((t) => t.key === g.key))
     .map((g) => {
+      const label = t(`app.tag.${g.key}`);
       if (selected.filter((s) => g.key === s).length > 0) {
         return {
           value: g.key,
-          text: t(`app.tag.${g.key}`),
-          html: t(`app.tag.${g.key}`),
+          text: label,
+          html: escapeHtml(label),
           selected: true,
         };
       } else {
         return {
           value: g.key,
-          text: t(`app.tag.${g.key}`),
+          text: label,
           count: g.count,
-          html: `<span class="select-option">(${g.count})</span>${t(`app.tag.${g.key}`)}`,
+          html: `<span class="select-option">(${g.count})</span>${escapeHtml(label)}`,
         };
       }
     })
