@@ -58,7 +58,7 @@
     "description": "Link tegelikult toetatud keelte loendile mõnes muus veebisaidis (näiteks tarkvaraportaalis või lähtekoodihoidla lehel)."
   },
   "version": {
-    "description": "Viimane versioon",
+    "description": "Viimane stabiilne versioon",
     "label": "Versioon"
   },
   "asin": {
@@ -82,7 +82,7 @@
     "description": "Viimase versiooni avaldamise kuupäev"
   },
   "mapData": {
-    "description": "[Kaardi kuvamine] Kas kaart kuvatakse varemloodud piltide ja paanidena (rasterkaart) või „lennult“ (vektorkaart)?",
+    "description": "[Kaardi kuvamine] Kas kaart kuvatakse varemloodud piltide ja paanidena (rasterkaart) või tehakse seda „lennult“ (vektorkaart)?",
     "label": "Kaardiandmed"
   },
   "obtainiumLink": {
@@ -90,7 +90,7 @@
     "label": "Uuendamise link Obtainiumis"
   },
   "map": {
-    "description": "[Kaardi kuvamine] Kas rakenduses on kaardivaade?",
+    "description": "[Kaardi kuvamine] Kas rakenduses on OSM-i kaardivaade?",
     "label": "Kaardi kuvamine"
   },
   "bbWorldID": {
