@@ -169,7 +169,7 @@
   "category.3d": "Ver el mundo en 3D",
   "category.3d.description": "{{numberOfApps}} aplicaciones que admiten mapas en 3D o que, de algún modo, muestran o editan datos en 3D de OpenStreetMap.",
   "category.all.description": "Muestra {{numberOfApps}} aplicaciones del wiki de OpenStreetMap, Wikidata y taginfo, ordenadas por puntuación de colaboración de la comunidad.",
-  "category.all.description.filtered": "{{numberOfApps}} de las {{totalNumberOfApps}} aplicaciones que utilizan <o>OpenStreetMap </o>.",
+  "category.all.description.filtered": "{{numberOfApps}} de las {{totalNumberOfApps}} aplicaciones que utilizan <o>OpenStreetMap</o>.",
   "category.calcRoute": "Planificar una ruta",
   "category.calcRoute.description": "{{numberOfApps}} aplicaciones que permiten calcular rutas y planificar viajes.",
   "category.changeset": "Revisión de ediciones y gestión de la comunidad",
