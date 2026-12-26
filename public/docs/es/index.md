@@ -1,15 +1,15 @@
 ---
-title: "About"
-description: "There isn't just one, there are thousands."
+title: "Acerca de"
+description: "No hay solo uno, hay miles."
 ---
 
 # Acerca del Catálogo de aplicaciones de OSM
 
-_There isn't just one, there are thousands._
+_No hay solo uno, hay miles._
 
-This catalog shows apps and services that use OpenStreetMap data. It is updated every day. The apps are rated and sorted by the [Open Community Score](/docs/score).
+Este catálogo muestra aplicaciones y servicios que utilizan datos de OpenStreetMap. Se actualiza a diario. Las aplicaciones están valoradas y ordenadas según el [Open Community Score](/docs/score).
 
-The metadata for the apps is collected from [OpenStreetMap Wiki](https://wiki.openstreetmap.org/wiki/Wiki), [Wikidata](https://www.wikidata.org/wiki/Wikidata:Introduction), [GitHub](https://en.wikipedia.org/wiki/GitHub) and [Taginfo project list](https://wiki.openstreetmap.org/wiki/Taginfo/Projects) and combined.
+Los metadatos de las aplicaciones se recopilan de [OpenStreetMap Wiki](https://wiki.openstreetmap.org/wiki/Wiki), [Wikidata](https://www.wikidata.org/wiki/Wikidata:Introduction), [GitHub](https://en.wikipedia.org/wiki/GitHub) y [la lista de proyectos de Taginfo](https://wiki.openstreetmap.org/wiki/Taginfo/Projects), y se combinan.
 
 [➜ Ir al catálogo](https://osm-apps.org)
 
@@ -21,16 +21,16 @@ La aplicación tiene la licencia [Licencia pública general GNU Affero v3.0](htt
 
 [![GitHub Repository](/assets/GitHub-Repository-black.svg)](https://github.com/ToastHawaii/osm-apps-catalog)
 
-## Sponsors
+## Patrocinadores
 
-In December 2025, the **OpenStreetMap foundation** funded the development of [Redesign of the OSM Apps Catalog to reach a wider audience](https://github.com/osmfoundation/ewg_bidding/issues/31) within the frame of the [microgrants program](https://blog.openstreetmap.org/2025/12/14/announcing-the-2025-microgrant-program-grantees/).
+En diciembre de 2025, la **Fundación OpenStreetMap** financió el desarrollo del [rediseño del catálogo de aplicaciones de OSM para llegar a un público más amplio](https://github.com/osmfoundation/ewg_bidding/issues/31) en el marco del [programa de microsubvenciones](https://blog.openstreetmap.org/2025/12/14/announcing-the-2025-microgrant-program-grantees/).
 
 ## Exención de responsabilidad
 
-OpenStreetMap and OSM is a trademark of the OpenStreetMap Foundation, and is used with their permission. This project is not endorsed by or affiliated with the [OpenStreetMap Foundation](https://osmfoundation.org/), except for the one-time funding described above.
+OpenStreetMap y OSM son marcas registradas de la Fundación OpenStreetMap, y se utilizan con su autorización. Este proyecto no cuenta con el respaldo de la [Fundación OpenStreetMap](https://osmfoundation.org/) ni está afiliado a ella, salvo por la financiación puntual descrita anteriormente.
 
 ---
 
-- Become part of the [OSM community](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Learn your etiquette](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Join a local group](https://usergroups.openstreetmap.de/), [meet at an event](https://osmcal.org/) & [chat](https://community.osm.be/)
+- Únete a la [comunidad de OSM](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Conoce las normas de comportamiento](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Únete a un grupo local](https://usergroups.openstreetmap.de/), [queda en un evento](https://osmcal.org/) y [chatea](https://community.osm.be/)
 - [Colaborar con OpenStreetMap](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
 - [Sobre mí](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)
