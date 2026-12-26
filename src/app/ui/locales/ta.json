@@ -52,7 +52,7 @@
   "category.3d": "உலகை 3டியில் பார்க்கிறேன்",
   "category.3d.description": "3D வரைபடங்களை ஆதரிக்கும் அல்லது OpenStreetMap இலிருந்து 3D தரவைக் காண்பிக்கும் அல்லது திருத்தும் {{numberOfApps}} பயன்பாடுகள்.",
   "category.all.description": "திற {{numberOfApps}} திற <o>திறந்தவீதிவரைபடம்</o> ஐப் பயன்படுத்தும் பயன்பாடுகள், சமூக பங்களிப்பு மதிப்பெண்ணால் வரிசைப்படுத்தப்படுகின்றன.",
-  "category.all.description.filtered": "{{numberOfApps}} {{totalNumberOfApps}}} பயன்பாடுகள் <o> openstreetmap </o>.",
+  "category.all.description.filtered": "{{numberOfApps}} {{totalNumberOfApps}}} பயன்பாடுகள் <o>OpenStreetMap</o>.",
   "category.calcRoute": "ஒரு வழியைத் திட்டமிடுங்கள்",
   "category.calcRoute.description": "{{numberOfApps}} பயன்பாடுகள் வழிக் கணக்கீடு மற்றும் பயணத் திட்டமிடலை ஆதரிக்கின்றன.",
   "category.changeset": "சேஞ்ச்செட் கண்காணிப்பு & சமூக மேலாண்மை",
