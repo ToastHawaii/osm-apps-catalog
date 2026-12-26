@@ -13,7 +13,7 @@
   },
   "price": {
     "label": "Preis",
-    "description": "Kosten, wenn proprietär. Wenn der Preis nicht angegeben ist, ist die Anwendung kostenlos."
+    "description": "Kosten oder Preismodel."
   },
   "repo": {
     "label": "Quellcode",
@@ -52,7 +52,7 @@
   },
   "map": {
     "label": "Karte anzeigen",
-    "description": "[Kartenanzeige] Kann eine Karte angezeigt werden?"
+    "description": "[Kartenanzeige] Kann eine OSM Karte angezeigt werden?"
   },
   "rotateMap": {
     "label": "Karte drehen",
@@ -219,7 +219,7 @@
   },
   "coverage": {
     "label": "Abdeckung",
-    "description": "Abdeckung oder Zielregion der App. Formatierung: „Kontinent, Land, Region, ...“. Verwende „Weltweit“ oder lass es leer, wenn du es global verwenden willst."
+    "description": "Abdeckung oder Zielregion der App. Formatierung: „Kontinent, Land, Region, ...“. Verwende „Worldwide“ wenn sie global verwende werden kann."
   },
   "mapData": {
     "label": "Kartendaten",
