@@ -110,7 +110,7 @@
   "app.helpTranslate.hint.label": "Proč pomáhat s překladem?",
   "app.helpTranslate.hint.text": "Dokonce i malá vylepšení mohou pomoci, aby aplikace usnadnila pochopení a byla dostupnější pro každého.\nVe většině případů to může být provedeno bez technických znalostí.",
   "app.helpTranslateTo": "Pomozte vylepšit anglický překlad",
-  "app.imageAlt": "Obrázek z {{name}}.",
+  "app.imageAlt": "Obrázek z {{name}}",
   "app.inUserLanguage": "{{language}} a {{numberOfLanguages}} dalších",
   "app.install.appleStore": "Apple App Store",
   "app.install.asin": "Amazon Appstore",
