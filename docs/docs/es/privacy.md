@@ -1,48 +1,54 @@
 ---
-title: "Privacy Policy"
-description: "Privacy policy explaining data collection and processing by third-party services used for analytics, hosting, and feedback."
+title: "Política de privacidad"
+description: "Política de privacidad en la que se explica la recogida y el tratamiento de datos por parte de servicios de terceros utilizados con fines de análisis, alojamiento y comentarios."
 ---
 
-# Privacy Policy
+# Política de privacidad
 
-The OSM Apps Catalog does not store personal data itself. However, third-party
-services used for hosting, usage analytics, and feedback may process certain
-information, as described below.
+El Catálogo de aplicaciones de OSM no almacena datos personales por sí mismo. No
+obstante, los servicios de terceros que se utilizan para el alojamiento, el
+análisis de uso y los comentarios pueden tratar cierta información, tal y como
+se describe a continuación.
 
-## Usage Analytics
+## Análisis de uso
 
-The project uses [GoatCounter](https://www.goatcounter.com/), a privacy-friendly
-analytics service, to collect usage statistics.
+El proyecto utiliza [GoatCounter](https://www.goatcounter.com/), un servicio de
+análisis que respeta la privacidad, para recopilar estadísticas de uso.
 
-You can view the collected statistics in the [OSM Apps Catalog usage
-statistics](https://osm-apps.goatcounter.com/?hl-period=month&group=day).
+Puedes consultar las estadísticas recopiladas en las [estadísticas de uso del
+Catálogo de aplicaciones de
+OSM](https://osm-apps.goatcounter.com/?hl-period=month&group=day).
 
-## Browser-Side Processing
+## Procesamiento en el navegador
 
-Some browser information, such as language and platform, may be processed
-locally to improve the user experience. This information is not stored by the
-project or transmitted to external servers for this purpose.
+Es posible que se procese localmente cierta información del navegador, como el
+idioma y la plataforma, con el fin de mejorar la experiencia del usuario. El
+proyecto no almacena esta información ni la transmite a servidores externos con
+este fin.
 
-## Hosting
+## Alojamiento web
 
-The website is hosted on GitHub Pages. According to [GitHub's
-documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection),
-GitHub logs visitors' IP addresses for security purposes.
+La página web está alojada en GitHub Pages. Según [la documentación de
+GitHub](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection),
+GitHub registra las direcciones IP de los visitantes por motivos de seguridad.
 
-For more information, see the [GitHub Privacy
-Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+Para obtener más información, consulta la [Declaración de privacidad de
+GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
-## Feedback
+## Comentarios
 
-The project uses Formbricks Cloud to collect feedback through the "Give
-Feedback" feature.
+El proyecto utiliza Formbricks Cloud para recabar opiniones a través de la
+función "Enviar comentarios".
 
-Survey responses are collected without storing respondents' IP addresses,
-country information, or device data. Providing an email address is optional and
-allows the project maintainer to respond to feedback.
+Las respuestas a la encuesta se recopilan sin almacenar las direcciones IP de
+las personas encuestadas, la información sobre su país ni los datos de sus
+dispositivos. Facilitar una dirección de correo electrónico es opcional y
+permite al responsable del proyecto responder a los comentarios recibidos.
 
-The maintainer deletes feedback after reviewing it. Deleted responses are
-permanently removed from Formbricks' backups within 90 days.
+El administrador elimina los comentarios tras revisarlos. Las respuestas
+eliminadas se borran definitivamente de las copias de seguridad de Formbricks en
+un plazo de 90 días.
 
-For more information about how the survey provider processes data, see the
-[Formbricks Privacy Policy](https://formbricks.com/privacy-policy).
+Para obtener más información sobre cómo procesa los datos el proveedor de la
+encuesta, consulta la [Política de privacidad de
+Formbricks](https://formbricks.com/privacy-policy).
