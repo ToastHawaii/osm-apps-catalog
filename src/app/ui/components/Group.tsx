@@ -94,9 +94,9 @@ export function Group({
       <>
         <div className="table-row">
           <div className="cell header params-title params-group-title">
-            <a
+            <button
+              type="button"
               className="group"
-              href="#"
               onClick={() => setHidden((value) => !value)}
             >
               <HugeiconsIcon
@@ -106,10 +106,10 @@ export function Group({
                 size={16}
               />{" "}
               {display}
-            </a>{" "}
-            <a
+            </button>{" "}
+            <button
+              type="button"
               className="export"
-              href="#"
               title={t("compare.share")}
               onClick={(e) => {
                 e.preventDefault();
@@ -132,7 +132,7 @@ ${wikiTable}`);
                 strokeWidth={2}
                 size={20}
               />
-            </a>
+            </button>
           </div>
         </div>
         {!hidden && elements}

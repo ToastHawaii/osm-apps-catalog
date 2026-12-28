@@ -4,6 +4,7 @@ import { equalsIgnoreCase, equalsYes } from "@shared/utils/string";
 import i18next from "i18next";
 import { App } from "@shared/data/App";
 import { newUrl } from "@shared/utils/url";
+import { toISODate } from "@lib/utils";
 
 function isUnknown(value: string | string[] | undefined): value is undefined {
   if (Array.isArray(value)) {
@@ -125,7 +126,7 @@ ${rows.join("|-\n")}|}
 [[Category:Software lists]]
 <p style="font-size:80%">${i18next.t("wiki.generatedByOsmAppsCatalog", {
     link: url,
-    date: new Date().toISOString().substring(0, 10),
+    date: toISODate(new Date()),
     interpolation: { escapeValue: false },
     lng: lang,
   })}</p>`;

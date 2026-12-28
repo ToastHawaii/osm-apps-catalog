@@ -121,6 +121,7 @@ export function Search({ apps }: { apps: App[] }) {
               }}
               components={{
                 o: <ExternalLink href="https://openstreetmap.org/about" />,
+                // oxlint-disable-next-line jsx-a11y/control-has-associated-label jsx-a11y/anchor-has-content
                 s: <a href={routes.docs.score()} />,
               }}
             />
@@ -153,14 +154,15 @@ export function Search({ apps }: { apps: App[] }) {
                 .uniq()
                 .map((v) => (
                   <>
-                    <span
+                    <button
+                      type="button"
                       className="filter-value"
                       onClick={() => {
                         setMoreFilters(true);
                       }}
                     >
                       {v}
-                    </span>{" "}
+                    </button>{" "}
                   </>
                 ))
                 .value()}
@@ -169,14 +171,15 @@ export function Search({ apps }: { apps: App[] }) {
                 .uniq()
                 .map((v) => (
                   <>
-                    <span
+                    <button
+                      type="button"
                       className="filter-value"
                       onClick={() => {
                         setMoreFilters(true);
                       }}
                     >
                       {t(mapping[v])}
-                    </span>{" "}
+                    </button>{" "}
                   </>
                 ))
                 .value()}

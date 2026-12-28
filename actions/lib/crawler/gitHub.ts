@@ -8,6 +8,7 @@ import { getProgrammingLanguageDisplay } from "@actions/lib/getProgrammingLangua
 import { isFreeAndOpenSourceLicense } from "@actions/lib/isFreeAndOpenSource";
 import { createOctokit } from "@actions/lib/crawler/createOctokit";
 import { getBlackList } from "@actions/lib/getBlackList";
+import { toISODate } from "@lib/utils";
 
 const ignoredTopics = [
   // OpenStreetMap
@@ -192,7 +193,7 @@ export async function requestGitHub(octokit: ReturnType<typeof createOctokit>) {
 
   const fiveYearsAgo = new Date();
   fiveYearsAgo.setFullYear(fiveYearsAgo.getFullYear() - 5);
-  const pushedAfter = fiveYearsAgo.toISOString().substring(0, 10);
+  const pushedAfter = toISODate(fiveYearsAgo);
   while (hasNextPage && results.length < 1000) {
     const json: any = await searchByTopic(pushedAfter, "desc", octokit, cursor);
     results.push(...json.search.nodes);

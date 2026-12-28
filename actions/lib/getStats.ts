@@ -1,4 +1,5 @@
 import * as core from "@actions/core";
+import { toISODate } from "@lib/utils";
 import { delay } from "@shared/utils/delay";
 import { getJson } from "@shared/utils/jsonRequest";
 
@@ -24,12 +25,11 @@ export async function getStats() {
 async function requestStats() {
   const today = new Date();
 
-  const formatDate = (date: Date) => date.toISOString().split("T")[0];
-  const currentDate = formatDate(today);
+  const currentDate = toISODate(today);
 
   const sevenDaysAgo = new Date(today);
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  const currentMinus7 = formatDate(sevenDaysAgo);
+  const currentMinus7 = toISODate(sevenDaysAgo);
 
   return (await getJson(
     "https://osm-apps.goatcounter.com/api/v0/stats/hits",

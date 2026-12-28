@@ -25,10 +25,10 @@ import {
   TechDefaultTagsReorganization,
 } from "@lib/tagsReorganizer";
 import { App } from "@shared/data/App";
-import { plainText } from "@shared/utils/plainText";
 import { newUrl } from "@shared/utils/url";
 import { SupportOpenStreetMap } from "@app/app/support/SupportOpenStreetMap";
 import { SupportLibreSoftware } from "@app/app/support/SupportLibreSoftware";
+import { getDelimiter } from "@lib/utils/getDelimiter";
 
 export function Details({ app }: { app: App }) {
   const { t } = useTranslation();
@@ -149,15 +149,6 @@ export function Details({ app }: { app: App }) {
     });
   }
 
-  function getDelimiter() {
-    const desc = plainText(app.description || app.subtitle || "");
-    return desc
-      ? desc.endsWith(".") || desc.endsWith("?") || desc.endsWith("!")
-        ? " "
-        : " – "
-      : "";
-  }
-
   return (
     <>
       {!app.libre && showSupportPanel && (
@@ -188,10 +179,10 @@ export function Details({ app }: { app: App }) {
             {images.length > 0 && <Gallery images={images} />}
 
             <div className="text-base">
-              <Formatted htmlText={app.description || app.subtitle || ""} />
+              <Formatted htmlText={app.description || app.subtitle} />
               {app.documentation && (
                 <>
-                  {getDelimiter()}
+                  {getDelimiter(app.description || app.subtitle)}
                   <ExternalLink
                     href={app.documentation}
                     icon

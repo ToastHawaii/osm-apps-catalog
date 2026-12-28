@@ -38,7 +38,6 @@ import { TelegramLink } from "../../ui/components/links/community/TelegramLink";
 import { GitHubDiscussionsLink } from "../../ui/components/links/community/GitHubDiscussionsLink";
 import { IssueTrackerLink } from "../../ui/components/links/community/IssueTrackerLink";
 import { useGoatCounterEvents } from "@hooks/useGoatCounterEvents";
-import { plainText } from "@shared/utils/plainText";
 import { ExternalLink } from "@components/common/ExternalLink";
 import { SourceCodeLink } from "@app/ui/components/links/download/SourceCodeLink";
 import { getAppleAppStore } from "@shared/utils/links/getAppleAppStore";
@@ -56,6 +55,7 @@ import { getMastodon } from "@shared/utils/links/getMastodon";
 import { getLemmy } from "@shared/utils/links/getLemmy";
 import { Formatted } from "@components/common/Formatted";
 import { newUrl } from "@shared/utils/url";
+import { getDelimiter } from "@lib/utils/getDelimiter";
 
 export function Compare({
   apps,
@@ -71,15 +71,6 @@ export function Compare({
   const { t } = useTranslation();
 
   useGoatCounterEvents();
-
-  function getDelimiter(app: App) {
-    const desc = plainText(app.description || app.subtitle || "");
-    return desc
-      ? desc.endsWith(".") || desc.endsWith("?") || desc.endsWith("!")
-        ? " "
-        : " – "
-      : "";
-  }
 
   return (
     <>
@@ -193,10 +184,10 @@ export function Compare({
             hasValue: (app) => !!(app.description || app.subtitle),
             renderToHtml: (app) => (
               <>
-                <Formatted htmlText={app.description || app.subtitle || ""} />
+                <Formatted htmlText={app.description || app.subtitle} />
                 {app.documentation && (
                   <>
-                    {getDelimiter(app)}
+                    {getDelimiter(app.description || app.subtitle)}
                     <ExternalLink
                       href={app.documentation}
                       icon
