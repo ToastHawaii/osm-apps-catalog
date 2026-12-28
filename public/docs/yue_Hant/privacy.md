@@ -1,48 +1,38 @@
 ---
-title: "Privacy Policy"
-description: "Privacy policy explaining data collection and processing by third-party services used for analytics, hosting, and feedback."
+title: "私隱政策"
+description: "說明第三方服務如何收集與處理資料，用於分析、託管與回饋。"
 ---
 
-# Privacy Policy
+# 私隱政策
 
-The OSM Apps Catalog does not store personal data itself. However, third-party
-services used for hosting, usage analytics, and feedback may process certain
-information, as described below.
+OSM Apps 目錄自身不會儲存個人資料。然而，用於託管、使用量分析及回饋的第三方服務可能如上述敘述處理與儲存資料。
 
-## Usage Analytics
+## 使用統計
 
-The project uses [GoatCounter](https://www.goatcounter.com/), a privacy-friendly
-analytics service, to collect usage statistics.
+這個項目使用個人私隱友善的 [GoatCounter](https://www.goatcounter.com/) 來收集使用統計數據。
 
-You can view the collected statistics in the [OSM Apps Catalog usage
-statistics](https://osm-apps.goatcounter.com/?hl-period=month&group=day).
+你可以在 [OSM Apps
+目錄使用統計](https://osm-apps.goatcounter.com/?hl-period=month&group=day) 查閱收到的數據。
 
-## Browser-Side Processing
+## 瀏覽器端處理
 
-Some browser information, such as language and platform, may be processed
-locally to improve the user experience. This information is not stored by the
-project or transmitted to external servers for this purpose.
+有一些瀏覽器資訊，像是使用語言與平台，也許會在本地端處理來改進用家體驗，但這些資訊不會由項目儲存或是傳送到外部伺服器以作此一目的。
 
-## Hosting
+## 部署網站
 
-The website is hosted on GitHub Pages. According to [GitHub's
-documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection),
-GitHub logs visitors' IP addresses for security purposes.
+網站以 GitHub Pages 部署，根據 [GitHub
+文件](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)，GitHub
+登記訪客 IP 位址以符合資訊安全要求。
 
-For more information, see the [GitHub Privacy
-Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+要瞭解更多資訊，請檢視 [GitHub
+私隱政策](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)。
 
-## Feedback
+## 回饋意見
 
-The project uses Formbricks Cloud to collect feedback through the "Give
-Feedback" feature.
+這個項目使用 Formbricks Cloud 來收集透過「給予回饋意見」功能的回饋。
 
-Survey responses are collected without storing respondents' IP addresses,
-country information, or device data. Providing an email address is optional and
-allows the project maintainer to respond to feedback.
+問卷的回應不會收集填答者的 IP 位址、國家資訊，或是裝置資訊。你不一定要提供 email，但提供之後你可以收到項目維護者的回應。
 
-The maintainer deletes feedback after reviewing it. Deleted responses are
-permanently removed from Formbricks' backups within 90 days.
+維護者收到回應後檢視完即會刪除，刪除的回應會在 90 天後從 Formbricks 的備份永久刪除。
 
-For more information about how the survey provider processes data, see the
-[Formbricks Privacy Policy](https://formbricks.com/privacy-policy).
+要瞭解更多問卷提供商如何處理資料，請參閲 [Formbricks 的私隱政策](https://formbricks.com/privacy-policy).
