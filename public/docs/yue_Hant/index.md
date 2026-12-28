@@ -1,36 +1,36 @@
 ---
-title: "About"
-description: "There isn't just one, there are thousands."
+title: "關於"
+description: "唔止一個，仲有千千萬萬個。"
 ---
 
-# About OSM Apps Catalog
+# 關於 OSM Apps 目錄
 
-_There isn't just one, there are thousands._
+_唔止一個，仲有千千萬萬個。._
 
-This catalog shows apps and services that use OpenStreetMap data. It is updated every day. The apps are rated and sorted by the [Open Community Score](/docs/score).
+顯示使用 OpenStreetMap 資料的 apps 與服務的目錄，每日更新，由 [Open Community Score](/docs/score) 來評分與排序。
 
-The metadata for the apps is collected from [OpenStreetMap Wiki](https://wiki.openstreetmap.org/wiki/Wiki), [Wikidata](https://www.wikidata.org/wiki/Wikidata:Introduction), [GitHub](https://en.wikipedia.org/wiki/GitHub) and [Taginfo project list](https://wiki.openstreetmap.org/wiki/Taginfo/Projects) and combined.
+從[開放街圖 Wiki](https://wiki.openstreetmap.org/wiki/Wiki)、[Wikidata](https://www.wikidata.org/wiki/Wikidata:Introduction),、[GitHub](https://en.wikipedia.org/wiki/GitHub) 以及 [Taginfo project list](https://wiki.openstreetmap.org/wiki/Taginfo/Projects)整合的 metadata。
 
-[➜ Go to the catalog](https://osm-apps.org)
+[➜ 前往目錄](https://osm-apps.org)
 
-[➜ Add OSM apps you know or contribute in other ways](https://wiki.openstreetmap.org/wiki/OSM_Apps_Catalog)
+[➜ 新增您已知或是曾經貢獻過的 OSM app](https://wiki.openstreetmap.org/wiki/OSM_Apps_Catalog)
 
-## License
+## 授權條款
 
-The app is licensed under the [GNU Affero General Public License v3.0](https://github.com/ToastHawaii/osm-apps-catalog/blob/main/LICENSE). The [code](https://github.com/ToastHawaii/osm-apps-catalog) is free for use, copying and modification if you publish under the same license.
+此應用程式的授權條款為 [GNU Affero General Public License v3.0](https://github.com/ToastHawaii/osm-apps-catalog/blob/main/LICENSE)。[code](https://github.com/ToastHawaii/osm-apps-catalog) 能夠自由使用，複製與變動則以相同授權條款釋出。
 
-[![GitHub Repository](/assets/GitHub-Repository-black.svg)](https://github.com/ToastHawaii/osm-apps-catalog)
+[![GitHub 軟件庫](/assets/GitHub-Repository-black.svg)](https://github.com/ToastHawaii/osm-apps-catalog)
 
-## Sponsors
+## 贊助者
 
-In December 2025, the **OpenStreetMap foundation** funded the development of [Redesign of the OSM Apps Catalog to reach a wider audience](https://github.com/osmfoundation/ewg_bidding/issues/31) within the frame of the [microgrants program](https://blog.openstreetmap.org/2025/12/14/announcing-the-2025-microgrant-program-grantees/).
+2025年12月，**開放街圖基金會**藉由[微型贊助專案](https://blog.openstreetmap.org/2025/12/14/announcing-the-2025-microgrant-program-grantees/)的機制贊助 [重新設計 OSM Apps Catalog 來接觸更廣大群眾](1)的開發工作。
 
-## Disclaimer
+## 聲明
 
-OpenStreetMap and OSM is a trademark of the OpenStreetMap Foundation, and is used with their permission. This project is not endorsed by or affiliated with the [OpenStreetMap Foundation](https://osmfoundation.org/), except for the one-time funding described above.
+開放街圖與 OSM 皆為開放街圖基金會的註冊商標，都得取得相關授權允許。除了前述提及的一次性贊助專案之外，這項專案並沒有獲得[開放街圖基金會](https://osmfoundation.org/)的推薦或是屬於[開放街圖基金會]{2}轄下的相關專案。
 
 ---
 
-- Become part of the [OSM community](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Learn your etiquette](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Join a local group](https://usergroups.openstreetmap.de/), [meet at an event](https://osmcal.org/) & [chat](https://community.osm.be/)
-- [Contribute to OpenStreetMap](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
-- [About me](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)
+- 成為 [OSM 社群](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) 的一份子 ([學習禮儀Learn your etiquette](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines))；[加入本地社群](https://usergroups.openstreetmap.de/)，[參與聚會](https://osmcal.org/) 以及 [聊天](https://community.osm.be/)
+- [貢獻至 OpenStreetMap](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
+- [關於作者](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)
