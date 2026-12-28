@@ -23,15 +23,19 @@ function isUnknown(value: string | string[] | undefined): value is undefined {
 function toWikiText(text = "") {
   text = text.replaceAll(/!!/g, "!&#33;");
 
-  const regex =
-    /<a href="(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]+\b([-a-zA-Z0-9()@:%_+.~#?&//= ]*))" target="_blank" rel="noreferrer">([^<]*)<\/a>/i;
+  // Matches sanitized anchors: any attributes after href (target, rel, ...),
+  // label without other html tags. HTML entities in href (&amp;) are decoded for wiki.
+  const regex = /<a href="(https?:\/\/[^"]+)"[^>]*>([^<]*)<\/a>/i;
 
   let match = regex.exec(text);
   while (match) {
-    if (match[1].startsWith("https://wiki.openstreetmap.org/wiki/")) {
-      text = text.replace(regex, `[[${match[1].substring(36)}|${match[4]}]]`);
+    const url = match[1].replaceAll("&amp;", "&");
+    const label = match[2];
+
+    if (url.startsWith("https://wiki.openstreetmap.org/wiki/")) {
+      text = text.replace(regex, `[[${url.substring(36)}|${label}]]`);
     } else {
-      text = text.replace(regex, `[${match[1]} ${match[4]}]`);
+      text = text.replace(regex, `[${url} ${label}]`);
     }
 
     match = regex.exec(text);

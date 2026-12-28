@@ -1,3 +1,4 @@
+import { sanitizeHtml } from "@shared/utils/sanitizeHtml";
 import { newUrl, toWikiUrl } from "@shared/utils/url";
 
 export function containsOfflineLink(value = "") {
@@ -158,14 +159,6 @@ export function processWikiText(text = "") {
     text = text.replace(regex, ``);
   }
 
-  // Escape HTML in the wiki text so that user-entered HTML cannot inject
-  // markup or script into the catalog data. The HTML tags generated below
-  // (links, strong, em) are added after this escaping and stay intact.
-  text = text
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-
   // Wikipedia
   {
     const regex = /\[\[:wikipedia:([^\]]*(?![^|]))(\|([^\]]*))?\]\]/gi;
@@ -254,15 +247,6 @@ export function processWikiText(text = "") {
     }
   }
 
-  // Format
-  {
-    const strongRegex = /'''([^(''')]*)'''/g;
-    text = text.replace(strongRegex, `<strong>$1</strong>`);
-
-    const emRegex = /''([^('')]*)''/g;
-    text = text.replace(emRegex, `<em>$1</em>`);
-  }
-
   // GitHub
   {
     const regex =
@@ -342,7 +326,16 @@ export function processWikiText(text = "") {
     });
   }
 
+  // Format
+  {
+    const strongRegex = /'''([^(''')]*)'''/g;
+    text = text.replace(strongRegex, `<strong>$1</strong>`);
+
+    const emRegex = /''([^('')]*)''/g;
+    text = text.replace(emRegex, `<em>$1</em>`);
+  }
+
   text = text.replaceAll(/!&#33;/g, "!!");
 
-  return text;
+  return sanitizeHtml(text);
 }
