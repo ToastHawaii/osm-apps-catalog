@@ -1,7 +1,7 @@
 {
   "map": {
     "label": "Térkép megjelenítése",
-    "description": "[Térkép-megjelenítés] Meg tud-e jeleníteni térképet?"
+    "description": "[Térkép-megjelenítés] Meg tud-e jeleníteni OSM-térképet?"
   },
   "microsoftAppID": {
     "description": "Microsoft Store Windows alkalmazás UUID",
@@ -9,7 +9,7 @@
   },
   "mapData": {
     "label": "Térképadatok",
-    "description": "[Térkép-megjelenítés] Előre kiszámított/raszterizált képek használatával vagy „menet közben” rajzolja ki a térképet? (Raszteres vs. vektoros megjelenítés.)"
+    "description": "[Térkép-megjelenítés] Előre kiszámított/raszterizált képek használatával vagy „röptében” (vektorosan) rajzolja ki a térképet?"
   },
   "datasource": {
     "label": "Forrás",
@@ -277,7 +277,7 @@
   },
   "version": {
     "label": "Verzió",
-    "description": "Legutóbbi verzió"
+    "description": "Legutóbbi stabil verzió"
   },
   "date": {
     "label": "Kiadás dátuma",
