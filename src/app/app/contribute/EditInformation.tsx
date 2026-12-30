@@ -8,7 +8,7 @@ import React, { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Activity } from "@app/app/contribute/Activity";
-import { languageCodeToDisplay } from "@app/ui/lib/language";
+import { languageCodeToDisplay } from "@shared/lib/i18n/languageCodeToDisplay";
 import { App } from "@shared/data/App";
 
 export function EditInformation({ app }: { app: App }) {

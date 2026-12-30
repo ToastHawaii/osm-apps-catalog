@@ -1,5 +1,9 @@
 import i18next from "i18next";
 
+/**
+ * The initial list was based on https://wiki.openstreetmap.org/wiki/Template:Languagename and 
+ * was used to display the language from the osm.wiki SoftwareTemplate.
+ */
 const languages: {
   code: string;
   display: string | (() => string);

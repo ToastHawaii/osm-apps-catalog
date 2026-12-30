@@ -1,4 +1,4 @@
-import { languageCodeToDisplay } from "@app/ui/lib/language";
+import { languageCodeToDisplay } from "@shared/lib/i18n/languageCodeToDisplay";
 import { getUserRegionInfo } from "@lib/utils/getUserRegion";
 
 export interface UserContext {

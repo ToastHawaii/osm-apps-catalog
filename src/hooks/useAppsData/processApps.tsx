@@ -1,4 +1,4 @@
-import { languageCodeToDisplay } from "@app/ui/lib/language";
+import { languageCodeToDisplay } from "@shared/lib/i18n/languageCodeToDisplay";
 import { TagDefinitions } from "@shared/lib/TagDefinitions";
 import { App } from "@shared/data/App";
 import { toUpper, uniq } from "lodash";

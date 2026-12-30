@@ -18,7 +18,7 @@ const templateDir = path.resolve(
 );
 
 /*
- * Catalog supported language code -> osm.wiki language code
+ * Catalog language code -> osm.wiki language code
  * used for generation the files in /src/app/ui/locales/wiki-software-template 
  * and do not match 1:1.
  */

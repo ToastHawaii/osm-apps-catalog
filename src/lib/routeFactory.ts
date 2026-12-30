@@ -1,4 +1,4 @@
-import { toReadmeLanguage } from "@shared/lib/SupportedLanguages";
+import { toReadmeLanguage } from "@shared/lib/i18n/toReadmeLanguage";
 import { chain, isUndefined } from "lodash";
 
 export type Params = Record<string, string | number | string[] | undefined>;

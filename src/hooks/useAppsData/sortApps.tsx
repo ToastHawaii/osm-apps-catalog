@@ -1,4 +1,4 @@
-import { languageCodeToDisplay } from "@app/ui/lib/language";
+import { languageCodeToDisplay } from "@shared/lib/i18n/languageCodeToDisplay";
 import { UserContext } from "@hooks/useUserContext";
 import { scoreAppForUser } from "@lib/apps/scoreAppForUser";
 import { App } from "@shared/data/App";

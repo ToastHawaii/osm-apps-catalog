@@ -6,7 +6,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
-import { languageCodeToDisplay } from "@app/ui/lib/language";
+import { languageCodeToDisplay } from "@shared/lib/i18n/languageCodeToDisplay";
 import { useUserContext } from "@hooks/useUserContext";
 import { App } from "@shared/data/App";
 import { equalsIgnoreCase, findIgnoreCase } from "@shared/utils/string";

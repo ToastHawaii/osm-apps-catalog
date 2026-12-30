@@ -1,7 +1,7 @@
 import { getLastMod } from "@actions/lib/getLastMod";
 import { routeFactory } from "@lib/routeFactory";
 import { App } from "@shared/data/App";
-import { SitemapLanguages } from "@shared/lib/SupportedLanguages";
+import { SitemapLanguages } from "@shared/lib/i18n/SitemapLanguages";
 import { Readable } from "node:stream";
 import { SitemapStream, streamToPromise } from "sitemap";
 

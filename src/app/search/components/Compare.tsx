@@ -11,7 +11,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Badges } from "../../ui/components/Badges";
 import { AppImage } from "@components/common/AppImage";
 import { toWikiValue } from "../../ui/lib/toWikiTable";
-import { languageCodeToDisplay } from "../../ui/lib/language";
+import { languageCodeToDisplay } from "@shared/lib/i18n/languageCodeToDisplay";
 import { getMatrix } from "@shared/utils/links/getMatrix";
 import { App } from "@shared/data/App";
 import { Score } from "../../ui/components/Score";
