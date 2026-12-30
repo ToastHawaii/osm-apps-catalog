@@ -96,7 +96,7 @@ export function LanguageSelect() {
     { value: "zh-hans", label: "中文（简体）" },
     { value: "zh-hant", label: "中文（繁體）" },
     { value: "ja", label: "日本語" },
-    { value: "yue", label: "粵語" },
+    { value: "yue-hant", label: "粵語（繁體）" },
   ];
 
   function getCurrentSupportedLanguage() {

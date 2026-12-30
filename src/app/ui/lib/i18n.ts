@@ -30,6 +30,7 @@ import tr from "../locales/tr.json";
 import uk from "../locales/uk.json";
 import zh_Hans from "../locales/zh_Hans.json";
 import zh_Hant from "../locales/zh_Hant.json";
+import yue_Hant from "../locales/yue-Hant.json";
 
 // do not forget to update templateData.json
 import templateEn from "../locales/wiki-software-template/en.json";
@@ -60,6 +61,7 @@ import templateTr from "../locales/wiki-software-template/tr.json";
 import templateUk from "../locales/wiki-software-template/uk.json";
 import templateZh_Hans from "../locales/wiki-software-template/zh_Hans.json";
 import templateZh_Hant from "../locales/wiki-software-template/zh-Hant.json";
+import templateYue_Hant from "../locales/wiki-software-template/yue.json";
 
 i18next
   .use(initReactI18next)
@@ -70,24 +72,31 @@ i18next
       convertDetectedLanguage: (lng) => {
         const l = lng.toLowerCase();
 
-        // Handle some special cases for Chinese, from the browser we get zh-cn
-        // or zh-tw, but we need to convert them to zh-hans and zh-hant for our
-        // translations from weblate. zh fallback to zh-hant, as most Chinese
-        // translations are in traditional Chinese.
-        if (["zh-tw", "zh"].includes(l)) {
-          return "zh-hant";
-        }
-        if (["zh-cn"].includes(l)) {
-          return "zh-hans";
-        }
+        // Normalize Chinese language tags detected by the browser to match
+        // our Weblate translation language codes.
+        const mappings: Record<string, string> = {
+          // Traditional Chinese
+          zh: "zh-hant",
+          "zh-tw": "zh-hant",
+          "zh-hk": "zh-hant",
+          "zh-mo": "zh-hant",
 
-        return l;
+          // Simplified Chinese
+          "zh-cn": "zh-hans",
+          "zh-sg": "zh-hans",
+
+          // Cantonese
+          yue: "yue-hant",
+          "yue-hk": "yue-hant",
+          "yue-mo": "yue-hant",
+          "yue-tw": "yue-hant",
+        };
+
+        return mappings[l] ?? l;
       },
     },
     lowerCaseLng: true,
     fallbackLng: {
-      "zh-hant": ["zh-hans", "en"],
-      "zh-hans": ["zh-hant", "en"],
       default: ["en"],
     },
     resources: {
@@ -119,6 +128,9 @@ i18next
       uk: { translation: { ...uk, "app.props": templateUk } },
       "zh-hant": { translation: { ...zh_Hant, "app.props": templateZh_Hant } },
       "zh-hans": { translation: { ...zh_Hans, "app.props": templateZh_Hans } },
+      "yue-hant": {
+        translation: { ...yue_Hant, "app.props": templateYue_Hant },
+      },
     },
   });
 

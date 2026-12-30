@@ -27,6 +27,7 @@ export const SupportedLanguages = [
   "uk",
   "zh-hans",
   "zh-hant",
+  "yue-hant",
 ] as const;
 
 // Languages with enough translations to be included in the sitemap, so search
@@ -56,6 +57,8 @@ export function toReadmeLanguage(lang: string) {
     return "zh_Hans";
   } else if (lang === "zh-hant") {
     return "zh_Hant";
+  } else if (lang === "yue-hant") {
+    return "yue_Hant";
   }
   return lang;
 }

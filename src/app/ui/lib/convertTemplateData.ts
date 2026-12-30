@@ -30,6 +30,7 @@ import templateTr from "../locales/wiki-software-template/tr.json";
 import templateUk from "../locales/wiki-software-template/uk.json";
 import templateZh_Hans from "../locales/wiki-software-template/zh_Hans.json";
 import templateZh_Hant from "../locales/wiki-software-template/zh-Hant.json";
+import templateYue from "../locales/wiki-software-template/yue.json";
 
 /**
  * This is a helper function to convert the wiki.openstreetmap.org Software template data to json files for i18n for this app.
@@ -120,6 +121,7 @@ export function convertFromJson() {
     uk: templateUk,
     "zh-hans": templateZh_Hans,
     "zh-hant": templateZh_Hant,
+    "yue-hant": templateYue,
   } as Record<string, Record<string, { label?: string; description?: string }>>;
 
   Object.entries(templateData.params).forEach((e) => {

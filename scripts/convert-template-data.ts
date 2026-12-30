@@ -17,11 +17,16 @@ const templateDir = path.resolve(
   "../src/app/ui/locales/wiki-software-template",
 );
 
-// Language code -> file name, for the files that do not match 1:1.
+/*
+ * Catalog supported language code -> osm.wiki language code
+ * used for generation the files in /src/app/ui/locales/wiki-software-template 
+ * and do not match 1:1.
+ */
 const fileNames: Record<string, string> = {
   no: "nb-NO",
   "zh-hans": "zh_Hans",
   "zh-hant": "zh-Hant",
+  "yue-hant": "yue",
 };
 
 function captureConvertToJsonOutput(): string {
