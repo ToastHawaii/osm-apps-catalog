@@ -1,36 +1,36 @@
 ---
-title: "About"
-description: "There isn't just one, there are thousands."
+title: "Tentang"
+description: "Bukan cuma satu, ada ribuan."
 ---
 
-# About OSM Apps Catalog
+# Tentang Katalog App OSM
 
-_There isn't just one, there are thousands._
+_Bukan cuma satu—ada ribuan._
 
-This catalog shows apps and services that use OpenStreetMap data. It is updated every day. The apps are rated and sorted by the [Open Community Score](/docs/score).
+Katalog ini menampilkan aplikasi dan layanan yang menggunakan data OpenStreetMap. Katalog ini diperbarui setiap hari. Aplikasi tersebut dinilai dan diurutkan berdasarkan [Open Community Score](/docs/score).
 
-The metadata for the apps is collected from [OpenStreetMap Wiki](https://wiki.openstreetmap.org/wiki/Wiki), [Wikidata](https://www.wikidata.org/wiki/Wikidata:Introduction), [GitHub](https://en.wikipedia.org/wiki/GitHub) and [Taginfo project list](https://wiki.openstreetmap.org/wiki/Taginfo/Projects) and combined.
+Metadata aplikasi dikumpulkan dari [OpenStreetMap Wiki](https://wiki.openstreetmap.org/wiki/Wiki), [Wikidata](https://www.wikidata.org/wiki/Wikidata:Introduction), [GitHub](https://en.wikipedia.org/wiki/GitHub), dan [daftar proyek Taginfo](https://wiki.openstreetmap.org/wiki/Taginfo/Projects), lalu digabungkan.
 
-[➜ Go to the catalog](https://osm-apps.org)
+[➜ Buka katalog](https://osm-apps.org)
 
-[➜ Add OSM apps you know or contribute in other ways](https://wiki.openstreetmap.org/wiki/OSM_Apps_Catalog)
+[➜ Tambahkan aplikasi OSM yang Anda ketahui atau berkontribusi dengan cara lain](https://wiki.openstreetmap.org/wiki/OSM_Apps_Catalog)
 
-## License
+## Lisensi
 
-The app is licensed under the [GNU Affero General Public License v3.0](https://github.com/ToastHawaii/osm-apps-catalog/blob/main/LICENSE). The [code](https://github.com/ToastHawaii/osm-apps-catalog) is free for use, copying and modification if you publish under the same license.
+Aplikasi ini dilisensikan di bawah [GNU Affero General Public License v3.0](https://github.com/ToastHawaii/osm-apps-catalog/blob/main/LICENSE). [Kode sumber](https://github.com/ToastHawaii/osm-apps-catalog) ini bebas digunakan, disalin, dan dimodifikasi asalkan Anda menerbitkannya di bawah lisensi yang sama.
 
-[![GitHub Repository](/assets/GitHub-Repository-black.svg)](https://github.com/ToastHawaii/osm-apps-catalog)
+[![Repositori GitHub](/assets/GitHub-Repository-black.svg)](https://github.com/ToastHawaii/osm-apps-catalog)
 
-## Sponsors
+## Sponsor
 
-In December 2025, the **OpenStreetMap foundation** funded the development of [Redesign of the OSM Apps Catalog to reach a wider audience](https://github.com/osmfoundation/ewg_bidding/issues/31) within the frame of the [microgrants program](https://blog.openstreetmap.org/2025/12/14/announcing-the-2025-microgrant-program-grantees/).
+Pada Desember 2025, **OpenStreetMap Foundation** mendanai pengembangan [Perancangan Ulang Katalog Aplikasi OSM agar dapat menjangkau khalayak yang lebih luas](https://github.com/osmfoundation/ewg_bidding/issues/31) melalui [program hibah mikro](https://blog.openstreetmap.org/2025/12/14/announcing-the-2025-microgrant-program-grantees/).
 
-## Disclaimer
+## Penafian
 
-OpenStreetMap and OSM is a trademark of the OpenStreetMap Foundation, and is used with their permission. This project is not endorsed by or affiliated with the [OpenStreetMap Foundation](https://osmfoundation.org/), except for the one-time funding described above.
+OpenStreetMap dan OSM merupakan merek dagang OpenStreetMap Foundation dan digunakan dengan izin yayasan tersebut. Proyek ini tidak didukung oleh maupun berafiliasi dengan [OpenStreetMap Foundation](https://osmfoundation.org/), kecuali terkait pendanaan satu kali yang dijelaskan di atas.
 
 ---
 
-- Become part of the [OSM community](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Learn your etiquette](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Join a local group](https://usergroups.openstreetmap.de/), [meet at an event](https://osmcal.org/) & [chat](https://community.osm.be/)
-- [Contribute to OpenStreetMap](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
-- [About me](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)
+- Bergabunglah dengan [komunitas OSM](https://resultmaps.neis-one.org/oooc#5/47.6215/7.5816) ([Pelajari etika berinteraksi](https://wiki.openstreetmap.org/wiki/Etiquette/Etiquette_Guidelines)): [Gabung dengan kelompok lokal](https://usergroups.openstreetmap.de/), [hadiri acara](https://osmcal.org/), dan [berbincang](https://community.osm.be/)
+- [Berpartisipasi dalam OpenStreetMap](https://wiki.openstreetmap.org/wiki/Beginners'_guide)
+- [Tentang Penulis](https://wiki.openstreetmap.org/wiki/User:ToastHawaii)

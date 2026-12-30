@@ -7,7 +7,7 @@
   },
   "status": {
     "label": "状态",
-    "description": "软件开发状态"
+    "description": "软件目前开发状态。"
   },
   "license": {
     "label": "许可证",
