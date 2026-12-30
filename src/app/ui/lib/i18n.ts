@@ -63,6 +63,13 @@ import templateZh_Hans from "../locales/wiki-software-template/zh_Hans.json";
 import templateZh_Hant from "../locales/wiki-software-template/zh-Hant.json";
 import templateYue_Hant from "../locales/wiki-software-template/yue-Hant.json";
 
+// use the languages the user has configured in the browser as the fallback hierarchic
+const languages = navigator.languages.flatMap((lang) => {
+  const base = lang.split("-")[0];
+  return lang === base ? [lang] : [lang, base];
+});
+const fallbackLanguages = [...new Set([...languages, "en"])];
+
 i18next
   .use(initReactI18next)
   .use(LanguageDetector)
@@ -96,9 +103,7 @@ i18next
       },
     },
     lowerCaseLng: true,
-    fallbackLng: {
-      default: ["en"],
-    },
+    fallbackLng: fallbackLanguages,
     resources: {
       en: { translation: { ...en, "app.props": templateEn } },
       ar: { translation: { ...ar, "app.props": templateAr } },
