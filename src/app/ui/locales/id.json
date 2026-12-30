@@ -1,18 +1,18 @@
 {
   "app.languages": "Bahasa",
   "app.license": "Lisensi",
-  "app.sourceCode": "Kode sumber",
+  "app.sourceCode": "Repositori kode",
   "app.website": "Situs web",
-  "category.all.description": "Menampilkan {{numberOfApps}} aplikasi yang ditemukan di wiki OpenStreetMap, Wikidata, dan taginfo secara acak.",
+  "category.all.description": "{{numberOfApps}} aplikasi yang menggunakan <o>OpenStreetMap</o>.",
   "category.edit": "Kontribusi",
-  "category.edit.description": "Menampilkan aplikasi {{numberOfApps}} yang mendukung penambahan, pengeditan, atau analisis data OpenStreetMap atau perekaman geolokasi.",
-  "category.focus": "Fokus",
-  "category.focus.description": "Menampilkan sepuluh aplikasi dari halaman yang paling baru diperbarui.",
+  "category.edit.description": "{{numberOfApps}} aplikasi yang mendukung penambahan atau pengeditan data OpenStreetMap.",
+  "category.focus": "Proyek yang sedang berjalan",
+  "category.focus.description": "Temukan sepuluh proyek yang sedang berlangsung setiap hari. Proyek ini mungkin masih kecil dan belum banyak dikenal. Dukung dan bantu sebarkan informasinya.",
   "category.latestUpdates.description": "Menampilkan {{numberOfApps}} aplikasi yang diurutkan berdasarkan tanggal rilis terakhir.",
-  "category.mobile": "Untuk pergi",
+  "category.mobile": "Penggunaan offline",
   "category.mobile.description": "Menampilkan aplikasi {{numberOfApps}} yang dikembangkan untuk perangkat seluler atau yang mendukung penggunaan offline.",
-  "category.navigation": "Temukan jalan Anda",
-  "category.navigation.description": "Menampilkan {{numberOfApps}} aplikasi yang mendukung perutean atau navigasi.",
+  "category.navigation": "Navigasi",
+  "category.navigation.description": "{{numberOfApps}} aplikasi yang mendukung navigasi.",
   "filter.category.all": "Semua",
   "filter.category.latest": "Terbaru",
   "filter.coverage": "Cakupan",
@@ -21,5 +21,5 @@
   "filter.search": "Cari",
   "filter.topic": "Topik",
   "nav.about": "Tentang",
-  "relatedApps": "{{jumlahAplikasi}} aplikasi terkait"
+  "relatedApps": "{{numberOfApps}} aplikasi terkait"
 }
