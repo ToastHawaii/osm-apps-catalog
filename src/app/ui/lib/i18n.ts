@@ -61,7 +61,7 @@ import templateTr from "../locales/wiki-software-template/tr.json";
 import templateUk from "../locales/wiki-software-template/uk.json";
 import templateZh_Hans from "../locales/wiki-software-template/zh_Hans.json";
 import templateZh_Hant from "../locales/wiki-software-template/zh-Hant.json";
-import templateYue from "../locales/wiki-software-template/yue.json";
+import templateYue_Hant from "../locales/wiki-software-template/yue-Hant.json";
 
 i18next
   .use(initReactI18next)
@@ -129,7 +129,7 @@ i18next
       "zh-hant": { translation: { ...zh_Hant, "app.props": templateZh_Hant } },
       "zh-hans": { translation: { ...zh_Hans, "app.props": templateZh_Hans } },
       "yue-hant": {
-        translation: { ...yue_Hant, "app.props": templateYue },
+        translation: { ...yue_Hant, "app.props": templateYue_Hant },
       },
     },
   });

@@ -26,7 +26,7 @@ const fileNames: Record<string, string> = {
   no: "nb-NO",
   "zh-hans": "zh_Hans",
   "zh-hant": "zh-Hant",
-  "yue-hant": "yue",
+  "yue-hant": "yue-Hant",
 };
 
 function captureConvertToJsonOutput(): string {
